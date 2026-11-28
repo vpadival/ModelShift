@@ -1,0 +1,73 @@
+# ModelShift
+
+ModelShift is a WeMakeDevs Flagsmith Toggle Wars project for experimenting with AI model configurations and managing releases with human approval. This foundation includes a React frontend and a FastAPI liveness endpoint.
+
+## Prerequisites
+
+- Node.js 24 LTS with npm
+- Python 3.12–3.14 and `uv`
+
+Run the commands from the repository root. Open separate terminals for the frontend and backend. In WSL2, run both services inside the same distro and install their dependencies there.
+
+### Windows PowerShell
+
+Install dependencies:
+
+```powershell
+uv --directory backend sync --locked --no-managed-python
+npm.cmd --prefix frontend ci
+```
+
+Backend terminal:
+
+```powershell
+uv --directory backend run --locked --no-managed-python uvicorn app.main:app --host 127.0.0.1 --port 8080 --reload
+```
+
+Frontend terminal:
+
+```powershell
+npm.cmd --prefix frontend run dev
+```
+
+### WSL2 or Linux
+
+Install dependencies:
+
+```bash
+uv --directory backend sync --locked --no-managed-python
+npm --prefix frontend ci
+```
+
+Backend terminal:
+
+```bash
+uv --directory backend run --locked --no-managed-python uvicorn app.main:app --host 127.0.0.1 --port 8080 --reload
+```
+
+Frontend terminal:
+
+```bash
+npm --prefix frontend run dev
+```
+
+Open the [frontend](http://127.0.0.1:5173). Check the [direct health endpoint](http://127.0.0.1:8080/api/health) or [interactive API docs](http://127.0.0.1:8080/docs).
+
+The default configuration needs no `.env` file or API keys. To point Vite at a different backend, copy the root `.env.example` to `.env`, edit `MODELSHIFT_API_TARGET`, and restart Vite. Local Flagsmith is reserved for port 8000 in a later phase.
+
+If port 8080 is in use, change Uvicorn's `--port` to a free port and set `MODELSHIFT_API_TARGET` to the matching URL before starting Vite. For example, use `--port 8081` and `MODELSHIFT_API_TARGET=http://127.0.0.1:8081` in the root `.env`.
+
+## Checks
+
+In PowerShell, use `npm.cmd` in place of `npm`.
+
+```sh
+npm --prefix frontend run lint
+npm --prefix frontend test
+npm --prefix frontend run build
+uv --directory backend run --locked --no-managed-python ruff check
+uv --directory backend run --locked --no-managed-python ruff format --check
+uv --directory backend run --locked --no-managed-python pytest
+```
+
+See the [architecture](docs/architecture.md) and [API contract](docs/api-contract.md).
