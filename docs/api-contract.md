@@ -46,6 +46,7 @@ A `200 OK` response contains:
 | `source` | `multivariate` or `active_model` |
 | `experimental_assignment` | Whether the ModelShift experiment used the multivariate value |
 | `native_experiment_assignment` | Whether the selected variant has a key and SDK metadata confirming native enrollment |
+| `native_experiment_id` | The SDK's native experiment ID for that keyed enrollment, otherwise `null` |
 | `flags` | The four identity-evaluated flag states in the same shape as `GET /api/flags` |
 
 ModelShift selects the multivariate result when `experiment_enabled` and `ai_model_variant` are enabled. If Flagsmith explicitly marks the identity as outside the native experiment, ModelShift uses `active_model`. A disabled or empty `active_model` uses the baseline. All four flags must exist. Evaluation is transient and sends no exposure events.
@@ -98,3 +99,19 @@ Application errors return a `detail` object with a stable `code`, a `message`, `
 | 502 | Transport failure, provider rejection, or invalid or empty provider response |
 | 503 | Invalid inference configuration or Flagsmith routing error |
 | 504 | `provider_timeout` |
+
+## Experiment endpoints
+
+| Method and path | Behavior |
+| --- | --- |
+| `POST /api/experiments` | Create a draft, returning `201`. |
+| `GET /api/experiments` | List by newest first with `limit` (1–100), `offset`, and optional `data_kind=real\|mock\|all`. Drafts appear in the default `all` view. |
+| `GET /api/experiments/{id}` | Read state, progress, configuration, frozen run snapshot, and stop reason. |
+| `PUT /api/experiments/{id}` | Replace a draft's configuration. |
+| `DELETE /api/experiments/{id}` | Delete a draft, returning `204`. Queued, running, and historical runs are retained. |
+| `POST /api/experiments/{id}/run` | Queue a draft, returning `202`. Full queue or state conflicts return `409`. |
+| `POST /api/experiments/{id}/cancel` | Cancel a queued job or request cancellation after the current attempt on a running job. |
+| `GET /api/experiments/{id}/results` | Return the experiment, `data_kind`, overall metrics, metrics grouped by model or unassigned, and saved attempts. |
+| `GET /api/experiments/{id}/export` | Download that report as JSON. |
+
+Create and update accept `name`, `mode` (`paired` or `flagsmith_ab`), `task_limit` (1–100), `ab_repetitions` (1–10, default 2), `temperature` (default null), `max_output_tokens` (default 1024), `max_requests` (1–1000, default 200), `request_interval_seconds` (0–120, default 0), optional `max_estimated_usd`, and optional `native_experiment_id` for approved native A/B traffic. State and progress remain available after restart. A completed run may contain failed attempts. See [metric definitions, budgets, and native approval](benchmark.md).

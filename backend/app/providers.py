@@ -8,6 +8,7 @@ import requests
 from app.inference_models import (
     GenerationRequest,
     InferenceError,
+    InferenceSettings,
     ModelConfig,
     TokenUsage,
 )
@@ -191,3 +192,17 @@ class OpenAIProvider(ChatCompletionsProvider):
 class GroqProvider(ChatCompletionsProvider):
     endpoint = GROQ_URL
     label = "Groq"
+
+
+def build_provider(settings: InferenceSettings) -> Provider:
+    match settings.baseline.provider:
+        case "groq":
+            return GroqProvider(
+                settings.groq_api_key.get_secret_value(), settings.timeout_seconds
+            )
+        case "openai":
+            return OpenAIProvider(
+                settings.openai_api_key.get_secret_value(), settings.timeout_seconds
+            )
+        case "mock":
+            return MockProvider()

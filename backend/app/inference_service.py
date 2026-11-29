@@ -26,7 +26,7 @@ def _elapsed_ms(started: float) -> float:
     return round((perf_counter() - started) * 1000, 3)
 
 
-def _estimated_cost(config: ModelConfig, usage: TokenUsage | None) -> Decimal | None:
+def estimated_cost(config: ModelConfig, usage: TokenUsage | None) -> Decimal | None:
     if (
         usage is None
         or usage.input_tokens is None
@@ -144,7 +144,7 @@ class InferenceService:
             temperature=request.temperature,
             max_output_tokens=request.max_output_tokens,
             usage=usage,
-            estimated_cost_usd=_estimated_cost(model, usage),
+            estimated_cost_usd=estimated_cost(model, usage),
             error=failure.detail if failure else None,
         )
         self._store.save(metadata)

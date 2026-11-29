@@ -17,7 +17,7 @@ from app.inference_models import (
 )
 from app.inference_service import InferenceService
 from app.inference_store import InferenceStore
-from app.providers import GroqProvider, MockProvider, OpenAIProvider, Provider
+from app.providers import build_provider
 
 router = APIRouter(prefix="/api", tags=["inference"])
 
@@ -31,19 +31,7 @@ Store = Annotated[InferenceStore, Depends(inference_store)]
 
 def inference_service(store: Store) -> InferenceService:
     settings = InferenceSettings.from_env()
-    provider: Provider
-    match settings.baseline.provider:
-        case "groq":
-            provider = GroqProvider(
-                settings.groq_api_key.get_secret_value(), settings.timeout_seconds
-            )
-        case "openai":
-            provider = OpenAIProvider(
-                settings.openai_api_key.get_secret_value(), settings.timeout_seconds
-            )
-        case "mock":
-            provider = MockProvider()
-    return InferenceService(settings, provider, store)
+    return InferenceService(settings, build_provider(settings), store)
 
 
 Service = Annotated[InferenceService, Depends(inference_service)]

@@ -1,8 +1,12 @@
+from contextlib import asynccontextmanager
 from typing import Literal
 
 from fastapi import FastAPI
 from pydantic import BaseModel
 
+from app.benchmark_runner import BenchmarkWorker
+from app.experiment_routes import router as experiment_router
+from app.experiment_store import ExperimentStore
 from app.flagsmith_routes import router as flagsmith_router
 from app.inference_models import InferenceError
 from app.inference_routes import inference_error_handler
@@ -14,9 +18,24 @@ class HealthResponse(BaseModel):
     service: Literal["modelshift-api"]
 
 
-app = FastAPI(title="ModelShift API", version="0.1.0")
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    store = ExperimentStore.from_env()
+    worker = BenchmarkWorker(store)
+    app.state.benchmark_worker = worker
+    worker.thread.start()
+    try:
+        yield
+    finally:
+        worker.close()
+        if not worker.thread.is_alive():
+            store.engine.dispose()
+
+
+app = FastAPI(title="ModelShift API", version="0.1.0", lifespan=lifespan)
 app.include_router(flagsmith_router)
 app.include_router(inference_router)
+app.include_router(experiment_router)
 app.add_exception_handler(InferenceError, inference_error_handler)
 
 

@@ -73,6 +73,7 @@ class FlagEvaluation(BaseModel):
     experimental_assignment: bool
     native_experiment_assignment: bool
     flags: dict[str, FlagState]
+    native_experiment_id: int | None = None
 
 
 class IntegrationStatus(BaseModel):
@@ -173,6 +174,9 @@ class FlagsmithService:
                 experimental_assignment=True,
                 native_experiment_assignment=bool(experiment and variant.variant),
                 flags=snapshot.flags,
+                native_experiment_id=experiment.id
+                if experiment and variant.variant
+                else None,
             )
 
         active = flags["active_model"]

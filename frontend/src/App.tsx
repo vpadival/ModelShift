@@ -1,105 +1,165 @@
-import { Activity, CircleCheck, CircleX, GitBranch, RefreshCw } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { checkHealth, healthPath } from './api/health'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  Activity, ArrowUpRight, Box, ChevronRight, FlaskConical, GitBranch, History,
+  LayoutDashboard, Menu, Radio, RefreshCw, Settings, Sparkles, Terminal, X,
+} from 'lucide-react'
+import { api } from './api/client'
+import { checkHealth } from './api/health'
+import { Dashboard } from './pages/Dashboard'
+import { Experiments } from './pages/Experiments'
+import { Analyst, Audit, Integrations, Models, Releases } from './pages/Operations'
+import { Playground } from './pages/Playground'
+import { useResource } from './resources'
+import { Badge, Toast, type Notify } from './ui'
 
-type HealthStatus = 'checking' | 'connected' | 'unavailable'
+const navigation = [
+  { title: 'Workspace', links: [
+    { id: 'overview', title: 'Overview', icon: LayoutDashboard },
+    { id: 'playground', title: 'Playground', icon: Terminal },
+    { id: 'experiments', title: 'Experiments', icon: FlaskConical },
+    { id: 'models', title: 'Model registry', icon: Box },
+  ] },
+  { title: 'Operations', links: [
+    { id: 'analyst', title: 'AI Analyst', icon: Sparkles },
+    { id: 'releases', title: 'Release control', icon: GitBranch },
+    { id: 'audit', title: 'Audit history', icon: History },
+    { id: 'settings', title: 'Settings', icon: Settings },
+  ] },
+] as const
+const links = navigation.flatMap((group) => [...group.links])
 
-const healthDetails = {
-  checking: {
-    icon: Activity,
-    label: 'Checking connection',
-    description: 'Waiting for a response from the ModelShift API.',
-    color: 'text-slate-300',
-  },
-  connected: {
-    icon: CircleCheck,
-    label: 'API reachable',
-    description: 'The ModelShift API responded successfully.',
-    color: 'text-emerald-300',
-  },
-  unavailable: {
-    icon: CircleX,
-    label: 'API unavailable',
-    description: 'Start the ModelShift API and check again.',
-    color: 'text-rose-300',
-  },
-} satisfies Record<HealthStatus, {
-  icon: typeof Activity
-  label: string
-  description: string
-  color: string
-}>
+function readRoute() {
+  const [slug, segment] = window.location.hash.slice(1).split('/')
+  const page = links.find((link) => link.id === slug) ?? links[0]
+  return { page, segment }
+}
 
 export default function App() {
-  const [status, setStatus] = useState<HealthStatus>('checking')
-  const [attempt, setAttempt] = useState(0)
+  const [route, setRoute] = useState(readRoute)
+  const [drawer, setDrawer] = useState(false)
+  const [toast, setToast] = useState<{ message: string; severity: NonNullable<Parameters<Notify>[1]> }>()
+  const menuButton = useRef<HTMLButtonElement>(null)
+  const main = useRef<HTMLElement>(null)
+  const drawerDialog = useRef<HTMLDialogElement>(null)
+  const health = useResource(checkHealth)
+  const flags = useResource(api.flags)
+  const integrations = useResource(api.integrations)
+  const models = useResource(api.models)
 
   useEffect(() => {
-    const controller = new AbortController()
+    function routeChanged() {
+      setRoute(readRoute())
+      setDrawer(false)
+      main.current?.focus()
+      window.scrollTo(0, 0)
+    }
+    window.addEventListener('hashchange', routeChanged)
+    return () => window.removeEventListener('hashchange', routeChanged)
+  }, [])
 
-    void checkHealth(controller.signal).then(
-      () => {
-        if (!controller.signal.aborted) setStatus('connected')
-      },
-      () => {
-        if (!controller.signal.aborted) setStatus('unavailable')
-      },
-    )
+  useEffect(() => {
+    const dialog = drawerDialog.current
+    if (drawer) dialog?.showModal()
+    return () => dialog?.close()
+  }, [drawer])
 
-    return () => controller.abort()
-  }, [attempt])
+  useEffect(() => {
+    const desktop = window.matchMedia('(min-width: 761px)')
+    function closeOnDesktop(event: MediaQueryListEvent) {
+      if (event.matches) setDrawer(false)
+    }
+    desktop.addEventListener('change', closeOnDesktop)
+    return () => desktop.removeEventListener('change', closeOnDesktop)
+  }, [])
 
-  const { icon: StatusIcon, label, description, color } = healthDetails[status]
+  useEffect(() => {
+    if (!toast || toast.severity === 'error') return
+    const id = window.setTimeout(() => setToast(undefined), 5500)
+    return () => window.clearTimeout(id)
+  }, [toast])
 
-  return (
-    <div className="min-h-dvh">
-      <header className="border-b border-slate-800/80">
-        <div className="mx-auto flex max-w-5xl items-center gap-3 px-6 py-4 sm:px-10">
-          <span className="grid size-9 place-items-center rounded-lg bg-cyan-300 text-slate-950">
-            <GitBranch size={20} aria-hidden="true" />
-          </span>
-          <span className="font-semibold tracking-tight">ModelShift</span>
+  const notify: Notify = useCallback((message, severity = 'success') => {
+    setToast({ message, severity })
+  }, [])
+
+  function refresh() {
+    health.refresh()
+    flags.refresh()
+    integrations.refresh()
+    models.refresh()
+  }
+
+  function closeDrawer() {
+    setDrawer(false)
+    menuButton.current?.focus()
+  }
+
+  const healthText = health.loading ? 'Checking API' : health.error ? 'API unavailable' : 'API connected'
+  const healthTone = health.loading ? 'neutral' : health.error ? 'bad' : 'good'
+  const sidebar = <>
+    <a className="brand" href="#overview" onClick={() => setDrawer(false)}>
+      <span className="brand-mark"><GitBranch size={20} strokeWidth={2.4} aria-hidden="true" /></span>
+      <span>ModelShift</span>
+    </a>
+    <nav aria-label="Main navigation" className="sidebar-nav">
+      {navigation.map((group) => <div className="nav-group" key={group.title}>
+        <p>{group.title}</p>
+        {group.links.map(({ id, title, icon: Icon }) => (
+          <a href={`#${id}`} key={id} aria-current={route.page.id === id ? 'page' : undefined}
+            onClick={() => setDrawer(false)}>
+            <Icon size={17} strokeWidth={1.8} aria-hidden="true" /><span>{title}</span>
+          </a>
+        ))}
+      </div>)}
+    </nav>
+    <div className="sidebar-footer">
+      <a href="#settings" className="workspace-link" onClick={() => setDrawer(false)}>
+        <span className="workspace-icon"><Activity size={17} aria-hidden="true" /></span>
+        <span><strong>Local workspace</strong><small>Integration settings</small></span>
+        <ArrowUpRight size={14} aria-hidden="true" />
+      </a>
+    </div>
+  </>
+
+  return <div className="app-shell">
+    <a className="skip-link" href="#main-content" onClick={(event) => {
+      event.preventDefault()
+      main.current?.focus()
+    }}>Skip to content</a>
+    <aside className="sidebar">{sidebar}</aside>
+    <dialog ref={drawerDialog} className="mobile-drawer" aria-label="Navigation"
+      onCancel={(event) => { event.preventDefault(); closeDrawer() }}
+      onClick={(event) => { if (event.target === event.currentTarget) closeDrawer() }}>
+      <div className="drawer-inner">{sidebar}
+        <button type="button" className="icon-button drawer-close" onClick={closeDrawer} aria-label="Close navigation"><X size={19} /></button>
+      </div>
+    </dialog>
+    <div className="workspace">
+      <header className="topbar">
+        <div className="breadcrumb">
+          <button ref={menuButton} type="button" className="icon-button menu-button" onClick={() => setDrawer(true)}
+            aria-label="Open navigation" aria-expanded={drawer}><Menu size={21} /></button>
+          <span className="breadcrumb-root">Workspace</span>
+          <ChevronRight className="breadcrumb-root" size={13} aria-hidden="true" />
+          <span aria-current="page">{route.page.title}</span>
+        </div>
+        <div className="topbar-actions">
+          <Badge tone={healthTone}><Radio size={13} aria-hidden="true" />{healthText}</Badge>
+          <button className="icon-button" type="button" title="Refresh integrations" aria-label="Refresh integrations"
+            onClick={refresh} disabled={health.loading}><RefreshCw size={17} /></button>
         </div>
       </header>
-
-      <main className="mx-auto max-w-5xl px-6 pt-16 pb-14 sm:px-10 sm:pt-24">
-        <h1 className="max-w-2xl text-4xl leading-tight font-semibold tracking-tight sm:text-6xl">
-          AI model experiments &amp; releases
-        </h1>
-
-        <section
-          aria-labelledby="health-title"
-          className="mt-10 max-w-2xl rounded-2xl border border-slate-800 bg-slate-900/90 shadow-xl shadow-black/15"
-        >
-          <div className="border-b border-slate-800 px-5 py-4 sm:px-6">
-            <h2 id="health-title" className="font-medium">Backend health</h2>
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-5 p-5 sm:p-6">
-            <div role="status" className="flex items-start gap-3">
-              <StatusIcon size={22} className={`mt-0.5 shrink-0 ${color}`} aria-hidden="true" />
-              <div>
-                <p className={`font-medium ${color}`}>{label}</p>
-                <p className="mt-1 text-sm leading-relaxed text-slate-300">{description}</p>
-              </div>
-            </div>
-            <button
-              type="button"
-              disabled={status === 'checking'}
-              onClick={() => {
-                setStatus('checking')
-                setAttempt((previous) => previous + 1)
-              }}
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-700 px-3 py-2 text-sm font-medium text-slate-100 hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 disabled:cursor-wait disabled:opacity-60"
-            >
-              <RefreshCw size={15} aria-hidden="true" />
-              Check again
-            </button>
-          </div>
-          <div className="border-t border-slate-800 px-5 py-3 sm:px-6">
-            <code className="text-xs text-slate-400">GET {healthPath}</code>
-          </div>
-        </section>
+      <main id="main-content" className="content" ref={main} tabIndex={-1}>
+        {route.page.id === 'overview' && <Dashboard flags={flags} integrations={integrations} models={models} health={health} />}
+        {route.page.id === 'playground' && <Playground notify={notify} models={models.data} />}
+        {route.page.id === 'experiments' && <Experiments segment={route.segment} notify={notify} />}
+        {route.page.id === 'models' && <Models models={models} flags={flags} />}
+        {route.page.id === 'analyst' && <Analyst />}
+        {route.page.id === 'releases' && <Releases flags={flags} models={models} />}
+        {route.page.id === 'audit' && <Audit />}
+        {route.page.id === 'settings' && <Integrations flags={flags} integrations={integrations} health={health} refresh={refresh} />}
       </main>
     </div>
-  )
+    {toast && <Toast {...toast} onDismiss={() => setToast(undefined)} />}
+  </div>
 }

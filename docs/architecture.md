@@ -30,6 +30,9 @@ SQLAlchemy persists inference metadata to SQLite. Prompts, model outputs and ide
 
 ## Planned components
 
-- **Evaluation.** Versioned datasets will feed a backend evaluation flow. SQLAlchemy and SQLite will store experiment runs and results.
 - **Releases.** The backend will create release proposals from evaluation results. An explicit human approval will precede any flag change through the Flagsmith Management API or CLI. Management and provider credentials belong on the backend.
 - **UI.** Add shadcn/ui components and Recharts as experiment and release screens need them.
+
+## Benchmarking
+
+One worker thread executes a SQLite-backed queue with one provider request in flight. It evaluates the versioned synthetic support tasks with a strict JSON scorer and persists each outcome. Paired runs go straight to both configured models. A/B runs use transient, stable synthetic identities with real Flagsmith allocation. Only explicitly authorized runs targeting an existing native experiment can enqueue native events. See the [benchmark guide](benchmark.md).
