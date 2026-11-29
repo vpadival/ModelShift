@@ -2,6 +2,7 @@ import type {
   ComparisonOptions, ComparisonRequest, ComparisonResponse, Experiment, ExperimentConfigInput, ExperimentReport,
   FlagSnapshot, InferenceMetadata, InferenceRequest,
   InferenceResponse, IntegrationStatus, ModelListing,
+  ReleaseAction, ReleaseAuditEvent, ReleaseEvidence, ReleaseProposal, ReleaseTarget,
 } from './schema'
 
 export class ApiError extends Error {
@@ -87,6 +88,19 @@ function write<T>(path: string, method: 'POST' | 'PUT', body?: unknown, timeout?
 }
 
 const experimentPath = (id: string) => `/api/experiments/${encodeURIComponent(id)}`
+const releasesPath = '/api/releases'
+
+function releaseRequest<T>(path: string, key: string, signal?: AbortSignal, body?: unknown) {
+  return request<T>(`${releasesPath}${path}`, {
+    signal,
+    redirect: 'error',
+    headers: {
+      'X-ModelShift-Operator': key,
+      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+    },
+    ...(body === undefined ? {} : { method: 'POST', body: JSON.stringify(body) }),
+  }, 180_000)
+}
 export type DataKindFilter = 'all' | 'real' | 'mock'
 
 export const api = {
@@ -112,4 +126,17 @@ export const api = {
   results: (id: string, signal: AbortSignal) =>
     request<ExperimentReport>(`${experimentPath(id)}/results`, { signal }),
   exportUrl: (id: string) => `${experimentPath(id)}/export`,
+  analysis: (id: string, signal: AbortSignal) =>
+    request<ReleaseEvidence>(`${experimentPath(id)}/analysis`, { signal }),
+  releaseState: (key: string, signal: AbortSignal) => releaseRequest<ReleaseTarget>('/state', key, signal),
+  releaseProposals: (key: string, signal: AbortSignal) => releaseRequest<ReleaseProposal[]>('/proposals', key, signal),
+  createProposal: (key: string, id: string) =>
+    releaseRequest<ReleaseProposal>('/proposals', key, undefined, { experiment_id: id }),
+  changeProposal: (key: string, id: string, action: ReleaseAction) => {
+    const path = `/proposals/${encodeURIComponent(id)}`
+    return action === 'approve' || action === 'reject'
+      ? releaseRequest<ReleaseProposal>(`${path}/decision`, key, undefined, { decision: action, confirmed: true })
+      : releaseRequest<ReleaseProposal>(`${path}/${action}`, key, undefined, { confirmed: true })
+  },
+  releaseAudit: (key: string, signal: AbortSignal) => releaseRequest<ReleaseAuditEvent[]>('/audit', key, signal),
 }

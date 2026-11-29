@@ -54,6 +54,11 @@ export function useExperimentReport(id?: string) {
   return useResource(id ? load : null)
 }
 
+export function useReleaseEvidence(id?: string) {
+  const load = useCallback((signal: AbortSignal) => api.analysis(id!, signal), [id])
+  return useResource(id ? load : null)
+}
+
 export function activeExperiment(experiment?: Experiment) {
   return experiment?.state === 'queued' || experiment?.state === 'running'
 }

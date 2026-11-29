@@ -1,14 +1,10 @@
-import { useCallback } from 'react'
 import {
-  BadgeCheck, Box, ClipboardList, Database, GitBranch, History, LockKeyhole,
-  RefreshCw, RotateCcw, ShieldCheck, SlidersHorizontal, Sparkles,
+  Box, Database, LockKeyhole, RefreshCw, SlidersHorizontal,
 } from 'lucide-react'
-import { api } from '../api/client'
 import type { FlagSnapshot, ModelListing } from '../api/schema'
-import { ActivityTable, ComparisonChart, LatestRunLink } from '../analytics'
-import { configuredActive, count, label, rate, unavailable, usd, when } from '../presentation'
-import { useLatestRealReport, useResource, type Resource } from '../resources'
-import { Badge, Card, Empty, ErrorBanner, JsonViewer, PageHeader, Skeleton, TextLink } from '../ui'
+import { configuredActive, label, unavailable, usd } from '../presentation'
+import type { Resource } from '../resources'
+import { Badge, Card, Empty, ErrorBanner, JsonViewer, PageHeader, Skeleton } from '../ui'
 import { IntegrationSummary, type IntegrationResources } from './Dashboard'
 
 type ModelResources = {
@@ -53,88 +49,6 @@ export function Models({ models, flags }: ModelResources) {
         </tr>)}</tbody>
       </table></div>
     </Card> : null}
-  </div>
-}
-
-export function Analyst() {
-  const evidence = useLatestRealReport()
-  return <div className="page-stack">
-    <PageHeader title="AI Analyst" description="Review benchmark evidence and release proposals." />
-    <div className="two-columns operations-grid">
-      <Card title="Benchmark evidence" description="Latest real experiment with finished attempts"
-        actions={<LatestRunLink report={evidence.data} />}>
-        <ErrorBanner message={evidence.error} retry={evidence.refresh} />
-        {evidence.loading && !evidence.data ? <Skeleton label="Loading benchmark evidence" className="skeleton-output" />
-          : evidence.data ? <div className="evidence">
-            <strong>{evidence.data.experiment.config.name}</strong>
-            <dl className="data-points">
-              <div><dt>Finished attempts</dt><dd>{count(evidence.data.overall.attempted)}</dd></div>
-              <div><dt>Exact success rate</dt><dd>{rate(evidence.data.overall.task_success_rate)}</dd></div>
-              <div><dt>Execution errors</dt><dd>{count(evidence.data.overall.errors)}</dd></div>
-              <div><dt>Cost per success</dt><dd>{usd(evidence.data.overall.cost_per_success_usd)}</dd></div>
-            </dl>
-          </div> : !evidence.error && <Empty title="No evidence yet" icon={ClipboardList}
-            description="A real benchmark with finished attempts will appear here."
-            action={<a className="button" href="#experiments/new">New experiment</a>} />}
-      </Card>
-      <Card title="Proposal review" actions={<Badge>Unavailable</Badge>}>
-        <Empty title="Proposal service unavailable" icon={Sparkles} description="The API does not currently generate proposals or accept approval decisions." />
-        <div className="card-footer">
-          <button type="button" className="button" disabled><LockKeyhole size={15} aria-hidden="true" /> Review proposal</button>
-        </div>
-      </Card>
-    </div>
-    {evidence.data && <ComparisonChart report={evidence.data} />}
-  </div>
-}
-
-export function Releases({ flags, models }: ModelResources) {
-  const alias = configuredActive(flags.data)
-  const current = models.data?.find((model) => model.alias === alias)
-  const experiment = flags.data?.flags.experiment_enabled?.enabled && flags.data?.flags.ai_model_variant?.enabled
-  return <div className="page-stack">
-    <PageHeader title="Release control" description="Inspect active routing and review release actions." />
-    <ErrorBanner message={flags.error} retry={flags.refresh} />
-    <Card title="Current model" description={experiment ? 'Default outside the active experiment' : 'Default model from Flagsmith'}
-      actions={current?.is_mock ? <Badge tone="warning">Mock</Badge> : alias ? <Badge tone="primary">{label(alias)}</Badge> : <Badge>{unavailable}</Badge>}>
-      <div className="current-model">
-        <span className="routing-icon"><GitBranch size={23} aria-hidden="true" /></span>
-        <div><strong>{alias ? label(alias) : flags.loading ? 'Checking flags…' : unavailable}</strong>
-          <code>{current?.model_id ?? unavailable}</code>
-        </div>
-        <TextLink href="#models">Model registry</TextLink>
-      </div>
-      {experiment && <p className="panel-note">Eligible identities can receive a different model through multivariate routing.</p>}
-    </Card>
-    <Card title="Release actions" description="Approval, apply, and rollback require a release-management API." actions={<Badge tone="warning">Unavailable</Badge>}>
-      <div className="release-actions">
-        <div><span className="icon-tile icon-tile--primary"><ShieldCheck size={19} aria-hidden="true" /></span>
-          <strong>Approval</strong><p>Review and approve a saved release proposal.</p><button type="button" className="button" disabled>Approve proposal</button></div>
-        <div><span className="icon-tile icon-tile--candidate"><BadgeCheck size={19} aria-hidden="true" /></span>
-          <strong>Apply release</strong><p>Apply an approved model change.</p><button type="button" className="button" disabled>Apply release</button></div>
-        <div><span className="icon-tile icon-tile--warning"><RotateCcw size={19} aria-hidden="true" /></span>
-          <strong>Rollback</strong><p>Restore a previous model release.</p><button type="button" className="button" disabled>Roll back</button></div>
-      </div>
-    </Card>
-  </div>
-}
-
-export function Audit() {
-  const load = useCallback((signal: AbortSignal) => api.experiments(signal, 'all', 25), [])
-  const events = useResource(load)
-  const updated = events.data?.[0]?.created_at
-  return <div className="page-stack">
-    <PageHeader title="Audit history" description="Review timestamps recorded by the experiment service."
-      actions={<button className="button" type="button" onClick={events.refresh}><RefreshCw size={16} aria-hidden="true" /> Refresh activity</button>} />
-    <Card title="Experiment activity" description={updated ? `Latest draft created ${when(updated)}` : 'Lifecycle events for the 25 most recent experiments'}
-      actions={<History size={18} className="muted" aria-hidden="true" />}>
-      <ErrorBanner message={events.error} retry={events.refresh} />
-      {events.loading && !events.data ? <Skeleton label="Loading activity" className="skeleton-output" />
-        : !events.error && <ActivityTable experiments={events.data ?? []} limit={100} />}
-    </Card>
-    <Card title="Release audit" actions={<Badge>Unavailable</Badge>}>
-      <Empty title="Release audit unavailable" icon={ClipboardList} description="The API does not expose approval, release, or rollback history." />
-    </Card>
   </div>
 }
 

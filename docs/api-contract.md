@@ -121,3 +121,20 @@ Application errors return a `detail` object with a stable `code`, a `message`, `
 | `GET /api/experiments/{id}/export` | Download that report as JSON. |
 
 Create and update accept `name`, `mode` (`paired` or `flagsmith_ab`), `task_limit` (1–100), `ab_repetitions` (1–10, default 2), `temperature` (default null), `max_output_tokens` (default 1024), `max_requests` (1–1000, default 200), `request_interval_seconds` (0–120, default 0), optional `max_estimated_usd`, and optional `native_experiment_id` for approved native A/B traffic. State and progress remain available after restart. A completed run may contain failed attempts. See [metric definitions, budgets, and native approval](benchmark.md).
+
+## Release analysis and control
+
+Counts, rates, latency, estimated cost and uncertainty are calculated from persisted attempts in completed real benchmarks. Unavailable numbers are JSON `null`. USD decimals are strings.
+
+| Method and path | Request | Response |
+| --- | --- | --- |
+| `GET /api/experiments/{experiment_id}/analysis` | Experiment UUID | Deterministic evidence with model snapshots, per-arm metrics, candidate-minus-baseline differences, Wilson intervals, paired test details, benchmark limits and promotion blockers. |
+| `GET /api/releases/state` | Operator header | Current Demo Release `active_model` target, enabled status, value and revision. |
+| `GET /api/releases/proposals` | Operator header | Up to 50 proposals, most recently updated first. |
+| `POST /api/releases/proposals` | Operator header and `{"experiment_id":"<uuid>"}` | HTTP 201 with the recommendation, evidence snapshot, previous and desired states, and human-readable diff. |
+| `POST /api/releases/proposals/{id}/decision` | Operator header and `{"decision":"approve","confirmed":true}` or `{"decision":"reject","confirmed":true}` | Updated proposal. Advisory proposals can be rejected. |
+| `POST /api/releases/proposals/{id}/apply` | Operator header and `{"confirmed":true}` | Proposal in `applied` after a fresh Flagsmith read confirms the new state. |
+| `POST /api/releases/proposals/{id}/rollback` | Operator header and `{"confirmed":true}` | Proposal in `rolled_back` after Flagsmith confirms the saved previous state. |
+| `GET /api/releases/audit` | Operator header | Up to 100 events, newest first. Each includes sequence, proposal ID, action, status, timestamp and any error code. |
+
+The operator header is `X-ModelShift-Operator` and the backend setting is `MODELSHIFT_OPERATOR_KEY`. Statuses are `proposed`, `approved`, `applying`, `applied`, `rejected`, `stale`, `failed`, `rolling_back`, and `rolled_back`. Standard API errors include HTTP 401 for bad operator credentials, 409 for ineligible runs or invalid transitions, 422 for invalid bodies, 502 for upstream or verification failures, and 503 for missing release configuration. See the [release guide](releases.md).

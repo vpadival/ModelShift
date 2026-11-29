@@ -232,6 +232,75 @@ export type Metrics = {
   distinct_tasks_by_category: Record<string, number>
 }
 
+export type ReleaseEvidence = {
+  experiment_id: string
+  mode: 'paired' | 'flagsmith_ab'
+  planned: number
+  unassigned: number
+  baseline_model: ModelConfig
+  candidate_model: ModelConfig
+  baseline: Metrics
+  candidate: Metrics
+  success_difference_pp: number | null
+  baseline_success_interval: [number, number] | null
+  candidate_success_interval: [number, number] | null
+  matched_tasks: number
+  paired_p_value: number | null
+  average_latency_difference_ms: number | null
+  p95_latency_difference_ms: number | null
+  error_rate_difference_pp: number | null
+  total_cost_difference_usd: string | null
+  cost_per_success_difference_usd: string | null
+  limitations: string[]
+  promotion_blockers: string[]
+}
+
+export type ReleaseFlag = {
+  feature_id: number
+  state_id: number
+  enabled: true
+  value: 'baseline' | 'candidate'
+}
+
+export type ReleaseTarget = {
+  environment: 'Demo Release'
+  flag: 'active_model'
+  fingerprint: string
+  state: ReleaseFlag
+  revision: string
+}
+
+type Recommendation = 'retain_baseline' | 'controlled_rollout' | 'promote_candidate' | 'collect_more_data'
+type ReleaseStatus = 'proposed' | 'approved' | 'applying' | 'applied' | 'rejected' | 'stale' | 'failed' | 'rolling_back' | 'rolled_back'
+export type ReleaseAction = 'approve' | 'reject' | 'apply' | 'rollback'
+
+export type ReleaseProposal = {
+  id: string
+  experiment_id: string
+  created_at: string
+  updated_at: string
+  status: ReleaseStatus
+  evidence: ReleaseEvidence
+  analyst_model_id: string
+  interpretation: { recommendation: Recommendation; rationale: string; uncertainties: string[] }
+  recommendation: Recommendation
+  target: ReleaseTarget
+  previous: ReleaseFlag
+  desired: ReleaseFlag
+  diff: string
+  error_code: string | null
+  applied_revision: string | null
+}
+
+export type ReleaseAuditEvent = {
+  sequence: number
+  proposal_id: string
+  at: string
+  action: string
+  status: ReleaseStatus
+  error_code: string | null
+}
+
 export type ModelConfig = {
   alias: "baseline" | "candidate"
   model_id: string

@@ -69,13 +69,13 @@ export function Metric({ title, value, hint, icon: Icon, tone = 'primary', loadi
 
 export function Empty({ title, description, icon: Icon = Inbox, action }: {
   title: string
-  description: string
+  description?: string
   icon?: LucideIcon
   action?: ReactNode
 }) {
   return <div className="empty">
     <span className="empty-icon"><Icon size={21} aria-hidden="true" /></span>
-    <strong>{title}</strong><p>{description}</p>
+    <strong>{title}</strong>{description && <p>{description}</p>}
     {action}
   </div>
 }

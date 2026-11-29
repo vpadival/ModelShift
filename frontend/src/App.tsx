@@ -7,10 +7,12 @@ import { api } from './api/client'
 import { checkHealth } from './api/health'
 import { Dashboard } from './pages/Dashboard'
 import { Experiments } from './pages/Experiments'
-import { Analyst, Audit, Integrations, Models, Releases } from './pages/Operations'
+import { Integrations, Models } from './pages/Operations'
 import { Playground } from './pages/Playground'
+import { Analyst, ReleaseAudit, Releases } from './pages/ReleaseWorkflow'
 import { useResource } from './resources'
-import { Badge, Toast, type Notify } from './ui'
+import { ActivityTable } from './analytics'
+import { Badge, Card, ErrorBanner, PageHeader, Skeleton, Toast, type Notify } from './ui'
 
 const navigation = [
   { title: 'Workspace', links: [
@@ -37,6 +39,7 @@ function readRoute() {
 export default function App() {
   const [route, setRoute] = useState(readRoute)
   const [drawer, setDrawer] = useState(false)
+  const [operatorKey, setOperatorKey] = useState('')
   const [toast, setToast] = useState<{ message: string; severity: NonNullable<Parameters<Notify>[1]> }>()
   const menuButton = useRef<HTMLButtonElement>(null)
   const main = useRef<HTMLElement>(null)
@@ -154,12 +157,25 @@ export default function App() {
         {route.page.id === 'playground' && <Playground notify={notify} models={models.data} />}
         {route.page.id === 'experiments' && <Experiments segment={route.segment} notify={notify} />}
         {route.page.id === 'models' && <Models models={models} flags={flags} />}
-        {route.page.id === 'analyst' && <Analyst />}
-        {route.page.id === 'releases' && <Releases flags={flags} models={models} />}
-        {route.page.id === 'audit' && <Audit />}
+        {route.page.id === 'analyst' && <Analyst operatorKey={operatorKey} setOperatorKey={setOperatorKey} notify={notify} />}
+        {route.page.id === 'releases' && <Releases key={route.segment} segment={route.segment} operatorKey={operatorKey} setOperatorKey={setOperatorKey} notify={notify} />}
+        {route.page.id === 'audit' && <Audit operatorKey={operatorKey} setOperatorKey={setOperatorKey} />}
         {route.page.id === 'settings' && <Integrations flags={flags} integrations={integrations} health={health} refresh={refresh} />}
       </main>
     </div>
     {toast && <Toast {...toast} onDismiss={() => setToast(undefined)} />}
+  </div>
+}
+
+function Audit(operator: Parameters<typeof ReleaseAudit>[0]) {
+  const events = useResource(useCallback((signal: AbortSignal) => api.experiments(signal, 'all', 25), []))
+  return <div className="page-stack">
+    <PageHeader title="Audit history" description="Review experiment activity and release decisions." />
+    <ReleaseAudit {...operator} />
+    <Card title="Experiment activity" actions={<button type="button" className="button" onClick={events.refresh}>Refresh</button>}>
+      <ErrorBanner message={events.error} retry={events.refresh} />
+      {events.loading && !events.data ? <Skeleton label="Loading activity" className="skeleton-output" />
+        : !events.error && <ActivityTable experiments={events.data ?? []} limit={100} />}
+    </Card>
   </div>
 }

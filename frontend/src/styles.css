@@ -299,6 +299,12 @@ progress::-moz-progress-bar { background: #8287ff; border-radius: 20px; }
 .registry-heading .icon-tile { width: 39px; height: 39px; }
 .model-id { display: block; background: var(--surface-inset); border: 1px solid var(--border); padding: 9px 10px; border-radius: 7px; margin-top: 13px; color: #d5ddff; }
 .evidence { padding-block: 8px; }
+.release-form { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; }
+.release-form .field { flex: 1 1 220px; max-width: 420px; }
+.release-evidence { display: grid; gap: 12px; margin-block: 12px; overflow-wrap: anywhere; }
+.release-evidence ul { padding-inline-start: 22px; list-style: disc; }
+.release-evidence summary { cursor: pointer; }
+.release-diff { display: block; border: 1px solid var(--border); border-radius: 8px; padding: 10px; }
 .current-model { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .current-model > div { display: grid; gap: 3px; flex: 1; min-width: 150px; }
 .current-model code { font-size: 12px; color: var(--muted); }

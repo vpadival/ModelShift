@@ -10,9 +10,9 @@ Frontend types come from the FastAPI OpenAPI component schemas. The [API contrac
 | Playground | Identity-routed inference, direct paired comparison with a model picker, outputs, usage, costs, and saved failure metadata. Picker changes apply only to that comparison. Mock responses are identified. |
 | Experiments | Draft creation, editing and deletion, confirmed queue and cancel actions, polling, per-variant metrics, attempt records, and JSON export. The dataset selector shows the backend's fixed Northstar Desk dataset. |
 | Model registry | Baseline and candidate configuration, active alias outside the experiment, provider, and configured prices. |
-| AI Analyst | Structured evidence from the latest real benchmark. Proposal generation and review require proposal endpoints. |
-| Release control | The active alias and its configured model. Approval, apply, and rollback require release endpoints. |
-| Audit history | Lifecycle timestamps for the 25 most recent stored experiments. Release and approval auditing require an audit-log endpoint. |
+| AI Analyst | Select a completed real benchmark, inspect deterministic evidence, and generate a saved recommendation. |
+| Release control | Read the Demo Release active_model value, review saved diffs, and separately confirm approval, apply, or rollback. |
+| Audit history | Lifecycle timestamps for the 25 most recent experiments and the latest 100 release audit events. |
 | Settings | Read-only backend, Flagsmith, warehouse, and flag checks. Configure credentials and integration settings on the backend. |
 
-Global inference totals, configured traffic weights, a dataset catalog, proposal operations, release mutations, and a release audit log are absent from OpenAPI. Null metrics display as unavailable. Local experiment metrics retain their scope and real/mock labels. No browser requests carry provider or Flagsmith management credentials.
+Global inference totals, configured traffic weights, and a dataset catalog are absent from OpenAPI. Null metrics display as unavailable. Local experiment metrics retain their scope and real/mock labels. Release views use a ModelShift operator key entered for the current browser tab. Provider and Flagsmith management credentials stay on the backend. See the [release guide](releases.md) for configuration.

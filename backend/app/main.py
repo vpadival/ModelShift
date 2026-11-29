@@ -11,6 +11,8 @@ from app.flagsmith_routes import router as flagsmith_router
 from app.inference_models import InferenceError
 from app.inference_routes import inference_error_handler
 from app.inference_routes import router as inference_router
+from app.release_routes import router as release_router
+from app.release_store import ReleaseStore
 
 
 class HealthResponse(BaseModel):
@@ -21,6 +23,7 @@ class HealthResponse(BaseModel):
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     store = ExperimentStore.from_env()
+    app.state.releases = ReleaseStore(store.engine)
     worker = BenchmarkWorker(store)
     app.state.benchmark_worker = worker
     worker.thread.start()
@@ -36,6 +39,7 @@ app = FastAPI(title="ModelShift API", version="0.1.0", lifespan=lifespan)
 app.include_router(flagsmith_router)
 app.include_router(inference_router)
 app.include_router(experiment_router)
+app.include_router(release_router)
 app.add_exception_handler(InferenceError, inference_error_handler)
 
 

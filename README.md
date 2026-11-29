@@ -70,4 +70,4 @@ uv --directory backend run --locked --no-managed-python ruff format --check
 uv --directory backend run --locked --no-managed-python pytest
 ```
 
-See the [dashboard guide](docs/frontend.md), [architecture](docs/architecture.md), [API contract](docs/api-contract.md), [inference setup](docs/inference.md), and [benchmark guide](docs/benchmark.md).
+See the [dashboard guide](docs/frontend.md), [architecture](docs/architecture.md), [API contract](docs/api-contract.md), [inference setup](docs/inference.md), [benchmark guide](docs/benchmark.md), and [Demo Release setup](docs/releases.md).
