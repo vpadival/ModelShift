@@ -1,6 +1,6 @@
 # ModelShift
 
-ModelShift is a WeMakeDevs Flagsmith Toggle Wars project for experimenting with AI model configurations and managing releases with human approval. This foundation includes a React frontend and a FastAPI liveness endpoint.
+ModelShift is a WeMakeDevs Flagsmith Toggle Wars project for experimenting with AI model configurations and managing releases with human approval. It includes a React status shell, Flagsmith-backed model routing, and inference through a FastAPI backend.
 
 ## Prerequisites
 
@@ -53,7 +53,7 @@ npm --prefix frontend run dev
 
 Open the [frontend](http://127.0.0.1:5173). Check the [direct health endpoint](http://127.0.0.1:8080/api/health) or [interactive API docs](http://127.0.0.1:8080/docs).
 
-The default configuration needs no `.env` file or API keys. To point Vite at a different backend, copy the root `.env.example` to `.env`, edit `MODELSHIFT_API_TARGET`, and restart Vite. Local Flagsmith is reserved for port 8000 in a later phase.
+The liveness check needs no `.env` file or API keys. To point Vite at a different backend, copy the root `.env.example` to `.env`, edit `MODELSHIFT_API_TARGET`, and restart Vite. See [Flagsmith setup](docs/flagsmith.md) for feature evaluation credentials and the Cloud or self-hosted configuration. A local Flagsmith instance uses port 8000 by default.
 
 If port 8080 is in use, change Uvicorn's `--port` to a free port and set `MODELSHIFT_API_TARGET` to the matching URL before starting Vite. For example, use `--port 8081` and `MODELSHIFT_API_TARGET=http://127.0.0.1:8081` in the root `.env`.
 
@@ -70,4 +70,4 @@ uv --directory backend run --locked --no-managed-python ruff format --check
 uv --directory backend run --locked --no-managed-python pytest
 ```
 
-See the [architecture](docs/architecture.md) and [API contract](docs/api-contract.md).
+See the [architecture](docs/architecture.md), [API contract](docs/api-contract.md), and [inference setup](docs/inference.md).
