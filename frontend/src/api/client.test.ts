@@ -26,6 +26,17 @@ test('uses server pagination and data-kind filtering for experiments', async () 
     expect.objectContaining({ cache: 'no-store' }))
 })
 
+test('retrieves comparison options and submits the selected pair', async () => {
+  const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(Response.json({})))
+  vi.stubGlobal('fetch', fetchMock)
+  await api.comparisonOptions(new AbortController().signal)
+  const request = { prompt: 'Compare', baseline_model_id: 'openai/gpt-oss-20b', candidate_model_id: 'qwen/qwen3.8-27b' }
+  await api.compare(request)
+
+  expect(fetchMock.mock.calls[0][0]).toBe('/api/models/comparison-options')
+  expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual(request)
+})
+
 test('retains a stored inference ID from a structured provider error', async () => {
   const response = Response.json({
     detail: { code: 'provider_unavailable', message: 'Could not reach Groq.', inference_id: 'saved-id' },

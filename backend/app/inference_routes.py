@@ -6,8 +6,9 @@ from fastapi.responses import JSONResponse
 
 from app.flagsmith_routes import Service as FlagsmithDependency
 from app.inference_models import (
+    ComparisonOptions,
+    ComparisonRequest,
     ComparisonResponse,
-    GenerationRequest,
     InferenceError,
     InferenceMetadata,
     InferenceRequest,
@@ -52,6 +53,11 @@ def list_models(service: Service) -> list[ModelListing]:
     return service.list_models()
 
 
+@router.get("/models/comparison-options")
+def comparison_options(service: Service) -> ComparisonOptions:
+    return service.comparison_options()
+
+
 @router.post("/inference")
 def generate(
     request: InferenceRequest, service: Service, flagsmith: FlagsmithDependency
@@ -60,7 +66,7 @@ def generate(
 
 
 @router.post("/inference/compare")
-def compare(request: GenerationRequest, service: Service) -> ComparisonResponse:
+def compare(request: ComparisonRequest, service: Service) -> ComparisonResponse:
     return service.compare(request)
 
 

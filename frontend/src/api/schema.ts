@@ -21,6 +21,21 @@ export type BenchmarkAttempt = {
   conversion_queued?: boolean
 }
 
+export type ComparisonOptions = {
+  provider: "openai" | "groq" | "mock"
+  baseline_model_id: string
+  candidate_model_id: string
+  model_ids: Array<string>
+}
+
+export type ComparisonRequest = {
+  prompt: string
+  temperature?: number | null
+  max_output_tokens?: number
+  baseline_model_id?: string | null
+  candidate_model_id?: string | null
+}
+
 export type ComparisonResponse = {
   results: Array<InferenceResult>
   request_latency_ms: number

@@ -74,7 +74,13 @@ Flagsmith selects an alias using the same rules as `GET /api/flags/evaluate`. Th
 
 ## POST /api/inference/compare
 
-Send the same generation fields, omitting `identifier`. Returns `200` with `results` in baseline, candidate order and `request_latency_ms` for the comparison. Both models receive the same prompt, temperature, and output limit, sequentially. Inspect each result's `status` and `error` to detect partial or total provider failure. Each result includes its own ID and has `source: "comparison"`. Comparisons evaluate no identity and emit no native exposure or conversion events.
+Send the same generation fields, omitting `identifier`. Optional `baseline_model_id` and `candidate_model_id` select models from `GET /api/models/comparison-options` for this request. Omitted or null selections use the configured models. Unsupported IDs return `422` before either provider call. The selected IDs are recorded with the results. Prices are available only for models with rates in the configured pair.
+
+Returns `200` with `results` in baseline, candidate order and `request_latency_ms` for the comparison. Both models receive the same prompt, temperature, and output limit, sequentially. Inspect each result's `status` and `error` to detect partial or total provider failure. Each result includes its own ID and has `source: "comparison"`. Comparisons evaluate no identity and emit no native exposure or conversion events.
+
+## GET /api/models/comparison-options
+
+Returns `provider`, the configured `baseline_model_id` and `candidate_model_id`, and an ordered, deduplicated `model_ids` list. The list contains the configured pair, built-in Chat Completions options for that provider, and any additional backend-approved IDs from `MODELSHIFT_COMPARISON_MODEL_IDS`. Provider account permissions and quotas still apply.
 
 ## GET /api/inference/{id}
 

@@ -30,6 +30,7 @@ def api(monkeypatch, tmp_path):
         "MODELSHIFT_CANDIDATE_INPUT_USD_PER_MILLION": "",
         "MODELSHIFT_CANDIDATE_OUTPUT_USD_PER_MILLION": "",
         "MODELSHIFT_PROVIDER_TIMEOUT_SECONDS": "7",
+        "MODELSHIFT_COMPARISON_MODEL_IDS": "",
         "OPENAI_API_KEY": "test-credential",
     }
     for name, value in variables.items():
@@ -351,3 +352,71 @@ def test_groq_comparison_uses_its_key_and_fixed_endpoint(monkeypatch, api):
         assert result["usage"] == {"input_tokens": 18, "output_tokens": 40}
         assert client.get(f"/api/inference/{result['id']}").json()["provider"] == "groq"
     read_flags.assert_not_called()
+
+
+def test_comparison_picker_changes_only_the_current_comparison(monkeypatch, api):
+    client, _, read_flags, _ = api
+    monkeypatch.setenv("MODELSHIFT_COMPARISON_MODEL_IDS", " custom-model, gpt-6-luna ")
+    post = Mock(
+        return_value=_completion(usage={"prompt_tokens": 100, "completion_tokens": 25})
+    )
+    monkeypatch.setattr(providers.requests, "post", post)
+
+    options = client.get("/api/models/comparison-options")
+    assert options.status_code == 200
+    assert options.json() == {
+        "provider": "openai",
+        "baseline_model_id": "configured-baseline",
+        "candidate_model_id": "configured-candidate",
+        "model_ids": [
+            "configured-baseline",
+            "configured-candidate",
+            "gpt-6-luna",
+            "gpt-6.1-terra",
+            "gpt-6-sol",
+            "custom-model",
+        ],
+    }
+    result = client.post(
+        "/api/inference/compare",
+        json={
+            "prompt": PROMPT,
+            "baseline_model_id": "custom-model",
+            "candidate_model_id": "configured-baseline",
+        },
+    )
+    assert result.status_code == 200
+    baseline, candidate = result.json()["results"]
+    assert baseline["model"] == "baseline" and baseline["model_id"] == "custom-model"
+    assert baseline["estimated_cost_usd"] is None
+    assert candidate["model"] == "candidate"
+    assert Decimal(candidate["estimated_cost_usd"]) == Decimal("0.0003")
+    assert [call.kwargs["json"]["model"] for call in post.call_args_list] == [
+        "custom-model",
+        "configured-baseline",
+    ]
+    assert client.get("/api/models").json()[0]["model_id"] == "configured-baseline"
+    assert (
+        client.get(f"/api/inference/{baseline['id']}").json()["model_id"]
+        == "custom-model"
+    )
+    read_flags.assert_not_called()
+
+
+def test_unapproved_comparison_model_is_rejected_before_either_call(monkeypatch, api):
+    client, _, _, _ = api
+    post = Mock()
+    monkeypatch.setattr(providers.requests, "post", post)
+
+    response = client.post(
+        "/api/inference/compare",
+        json={
+            "prompt": PROMPT,
+            "baseline_model_id": "configured-baseline",
+            "candidate_model_id": "unapproved",
+        },
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"]["code"] == "unsupported_comparison_model"
+    post.assert_not_called()

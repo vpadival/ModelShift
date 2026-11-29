@@ -23,6 +23,12 @@ Identity = Annotated[
 Price = Annotated[
     Decimal, Field(ge=0, max_digits=16, decimal_places=8, allow_inf_nan=False)
 ]
+ModelId = Annotated[
+    str,
+    Field(
+        min_length=1, max_length=200, pattern=r"^[A-Za-z0-9._:-]+(?:/[A-Za-z0-9._-]+)?$"
+    ),
+]
 
 
 class ErrorDetail(BaseModel):
@@ -67,13 +73,14 @@ class InferenceRequest(GenerationRequest):
     identifier: Identity
 
 
+class ComparisonRequest(GenerationRequest):
+    baseline_model_id: ModelId | None = None
+    candidate_model_id: ModelId | None = None
+
+
 class ModelConfig(BaseModel):
     alias: ModelName
-    model_id: str = Field(
-        min_length=1,
-        max_length=200,
-        pattern=r"^[A-Za-z0-9._:-]+(?:/[A-Za-z0-9._-]+)?$",
-    )
+    model_id: ModelId
     provider: ProviderName
     input_usd_per_million: Price | None = None
     output_usd_per_million: Price | None = None
@@ -85,6 +92,7 @@ class InferenceSettings(BaseModel):
     app_env: Literal["development", "test", "production"] = "production"
     openai_api_key: SecretStr = SecretStr("")
     groq_api_key: SecretStr = SecretStr("")
+    comparison_model_ids: list[ModelId] = Field(default_factory=list)
     timeout_seconds: float = Field(default=30, ge=1, le=120, allow_inf_nan=False)
 
     @model_validator(mode="after")
@@ -129,6 +137,13 @@ class InferenceSettings(BaseModel):
                     "app_env": getenv("MODELSHIFT_APP_ENV", "production").strip(),
                     "openai_api_key": getenv("OPENAI_API_KEY", "").strip(),
                     "groq_api_key": getenv("GROQ_API_KEY", "").strip(),
+                    "comparison_model_ids": [
+                        model
+                        for item in getenv("MODELSHIFT_COMPARISON_MODEL_IDS", "").split(
+                            ","
+                        )
+                        if (model := item.strip())
+                    ],
                     "timeout_seconds": getenv(
                         "MODELSHIFT_PROVIDER_TIMEOUT_SECONDS", "30"
                     ),
@@ -191,3 +206,10 @@ class ComparisonResponse(BaseModel):
 
 class ModelListing(ModelConfig):
     is_mock: bool
+
+
+class ComparisonOptions(BaseModel):
+    provider: ProviderName
+    baseline_model_id: str
+    candidate_model_id: str
+    model_ids: list[str]

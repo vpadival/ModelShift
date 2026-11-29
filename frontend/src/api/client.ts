@@ -1,6 +1,6 @@
 import type {
-  ComparisonResponse, Experiment, ExperimentConfigInput, ExperimentReport,
-  FlagSnapshot, GenerationRequest, InferenceMetadata, InferenceRequest,
+  ComparisonOptions, ComparisonRequest, ComparisonResponse, Experiment, ExperimentConfigInput, ExperimentReport,
+  FlagSnapshot, InferenceMetadata, InferenceRequest,
   InferenceResponse, IntegrationStatus, ModelListing,
 } from './schema'
 
@@ -93,8 +93,10 @@ export const api = {
   integrations: (signal: AbortSignal) => request<IntegrationStatus>('/api/integrations/status', { signal }, 25_000),
   flags: (signal: AbortSignal) => request<FlagSnapshot>('/api/flags', { signal }, 20_000),
   models: (signal: AbortSignal) => request<ModelListing[]>('/api/models', { signal }),
+  comparisonOptions: (signal: AbortSignal) =>
+    request<ComparisonOptions>('/api/models/comparison-options', { signal }),
   inference: (body: InferenceRequest) => write<InferenceResponse>('/api/inference', 'POST', body, 155_000),
-  compare: (body: GenerationRequest) => write<ComparisonResponse>('/api/inference/compare', 'POST', body, 260_000),
+  compare: (body: ComparisonRequest) => write<ComparisonResponse>('/api/inference/compare', 'POST', body, 260_000),
   inferenceRecord: (id: string, signal?: AbortSignal) =>
     request<InferenceMetadata>(`/api/inference/${encodeURIComponent(id)}`, { signal }),
   experiments: (signal: AbortSignal, dataKind: DataKindFilter = 'all', limit = 50, offset = 0) =>

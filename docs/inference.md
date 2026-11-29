@@ -23,6 +23,12 @@ The provider connect and read timeouts default to 30 seconds. Set `MODELSHIFT_PR
 
 Set both `*_INPUT_USD_PER_MILLION` and `*_OUTPUT_USD_PER_MILLION` for each model to estimate costs. The estimate is the sum of the corresponding token counts multiplied by those rates, divided by one million. It uses the configured rates as written, including for cached input tokens. Usage and estimates can be `null`. The backend uses provider-reported counts without approximation.
 
+## Playground model picker
+
+Open **Playground → Side by side** and select any two models offered for the current provider. The picker starts with your configured baseline and candidate. Selections apply to the current comparison only. Routed inference and benchmark jobs still use the backend model configuration.
+
+Use the optional comma-separated `MODELSHIFT_COMPARISON_MODEL_IDS` setting for additional approved Chat Completions model IDs. Add models available to your provider account, then restart the backend. The built-in list includes Qwen3.8 27B for Groq, currently a preview model. [Groq model catalog](https://console.groq.com/docs/models)
+
 ## Development mock
 
 ```dotenv

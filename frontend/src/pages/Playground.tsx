@@ -3,6 +3,7 @@ import { Braces, Cpu, GitBranch, Play, Split, Terminal } from 'lucide-react'
 import { api, ApiError } from '../api/client'
 import type { InferenceMetadata, InferenceResult, ModelListing } from '../api/schema'
 import { count, label, latency, usd } from '../presentation'
+import { useResource } from '../resources'
 import { Badge, Card, Empty, ErrorBanner, JsonViewer, PageHeader, Skeleton, type Notify } from '../ui'
 
 function ResponseCard({ result }: { result: InferenceResult }) {
@@ -28,7 +29,9 @@ function ResponseTable({ results }: { results: InferenceResult[] }) {
     <caption className="sr-only">Side-by-side model comparison</caption>
     <thead><tr><th scope="col">Model</th><th scope="col">Status</th><th scope="col">Latency</th><th scope="col">Input tokens</th><th scope="col">Output tokens</th><th scope="col">Cost</th></tr></thead>
     <tbody>{results.map((result) => <tr key={result.id}>
-      <th scope="row">{label(result.model)}{result.is_mock && <span className="inline-badge"><Badge tone="warning">Mock</Badge></span>}</th>
+      <th scope="row">{label(result.model)}{result.is_mock && <span className="inline-badge"><Badge tone="warning">Mock</Badge></span>}
+        <code className="table-secondary">{result.model_id}</code>
+      </th>
       <td>{label(result.status)}</td><td>{latency(result.latency_ms)}</td>
       <td>{count(result.usage?.input_tokens)}</td><td>{count(result.usage?.output_tokens)}</td>
       <td>{usd(result.estimated_cost_usd)}</td>
@@ -38,6 +41,8 @@ function ResponseTable({ results }: { results: InferenceResult[] }) {
 
 export function Playground({ notify, models }: { notify: Notify; models?: ModelListing[] }) {
   const [mode, setMode] = useState<'routed' | 'compare'>('routed')
+  const [baseline, setBaseline] = useState('')
+  const [candidate, setCandidate] = useState('')
   const [prompt, setPrompt] = useState('')
   const [identifier, setIdentifier] = useState('modelshift-demo')
   const [temperature, setTemperature] = useState('0.2')
@@ -52,6 +57,10 @@ export function Playground({ notify, models }: { notify: Notify; models?: ModelL
   const [record, setRecord] = useState<InferenceMetadata>()
   const [loadingRecord, setLoadingRecord] = useState(false)
   const mock = models?.some((model) => model.is_mock)
+  const options = useResource(mode === 'compare' ? api.comparisonOptions : null)
+  const catalog = options.data
+  const baselineId = catalog?.model_ids.includes(baseline) ? baseline : catalog?.baseline_model_id
+  const candidateId = catalog?.model_ids.includes(candidate) ? candidate : catalog?.candidate_model_id
 
   function choose(nextMode: typeof mode) {
     setMode(nextMode)
@@ -68,6 +77,10 @@ export function Playground({ notify, models }: { notify: Notify; models?: ModelL
       setError('Enter a prompt before running inference.')
       return
     }
+    if (mode === 'compare' && (!baselineId || !candidateId)) {
+      setError('Load the comparison options and select two models.')
+      return
+    }
     setBusy(true)
     setError('')
     setResults([])
@@ -78,7 +91,7 @@ export function Playground({ notify, models }: { notify: Notify; models?: ModelL
     try {
       const payload = mode === 'routed'
         ? await api.inference({ ...shared, identifier })
-        : await api.compare(shared)
+        : await api.compare({ ...shared, baseline_model_id: baselineId, candidate_model_id: candidateId })
       const entries = 'results' in payload ? payload.results : [payload.result]
       setResults(entries)
       setResponse(payload)
@@ -106,7 +119,7 @@ export function Playground({ notify, models }: { notify: Notify; models?: ModelL
   }
 
   return <div className="page-stack">
-    <PageHeader title="Playground" description="Send a routed request or compare both configured models with the same prompt." />
+    <PageHeader title="Playground" description="Send a routed request or choose two models to compare with the same prompt." />
     {mock && <div className="banner banner--warning" role="status"><Braces size={17} aria-hidden="true" /><p>The backend is configured for mock inference. Mock outputs are benchmark-ineligible.</p></div>}
     <div className="playground-grid">
       <Card title="Request" actions={<Terminal size={18} className="muted" aria-hidden="true" />}>
@@ -115,6 +128,26 @@ export function Playground({ notify, models }: { notify: Notify; models?: ModelL
           <button type="button" aria-pressed={mode === 'compare'} disabled={busy || loadingRecord} onClick={() => choose('compare')}><Split size={16} aria-hidden="true" /> Side by side</button>
         </div>
         <form className="form-stack" onSubmit={submit}>
+          {mode === 'compare' && <div className="comparison-picker">
+            <ErrorBanner message={options.error} retry={options.refresh} />
+            {options.loading && !catalog && <Skeleton label="Loading comparison models" className="skeleton-row" />}
+            {catalog && <>
+              <div className="picker-heading"><strong>Comparison models</strong><Badge>{catalog.provider === 'openai' ? 'OpenAI' : label(catalog.provider)}</Badge></div>
+              <label className="field"><span>Baseline model</span>
+                <select required disabled={busy} value={baselineId}
+                  onChange={(event) => setBaseline(event.target.value)}>
+                  {catalog.model_ids.map((id) => <option key={id} value={id}>{id}</option>)}
+                </select>
+              </label>
+              <label className="field"><span>Candidate model</span>
+                <select required disabled={busy} value={candidateId}
+                  onChange={(event) => setCandidate(event.target.value)}>
+                  {catalog.model_ids.map((id) => <option key={id} value={id}>{id}</option>)}
+                </select>
+              </label>
+              <p>Selections apply to this comparison only.</p>
+            </>}
+          </div>}
           <label className="field">
             <span>Prompt</span>
             <textarea rows={8} required maxLength={32768} placeholder="Enter a prompt for both models…"
@@ -140,7 +173,8 @@ export function Playground({ notify, models }: { notify: Notify; models?: ModelL
           </div>
           <label className="check-field"><input type="checkbox" checked={providerDefault}
             onChange={(event) => setProviderDefault(event.target.checked)} />Use the provider’s default temperature</label>
-          <button className="button button--primary full-button" type="submit" disabled={busy || loadingRecord}>
+          <button className="button button--primary full-button" type="submit"
+            disabled={busy || loadingRecord || (mode === 'compare' && (!baselineId || !candidateId))}>
             <Play size={16} aria-hidden="true" />{busy ? 'Running inference…' : mode === 'compare' ? 'Compare models' : 'Run inference'}
           </button>
         </form>
