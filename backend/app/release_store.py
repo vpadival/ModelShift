@@ -16,7 +16,12 @@ from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.engine import Engine
 
 from app.inference_models import InferenceError
-from app.release_models import ReleaseAuditEvent, ReleaseProposal, ReleaseStatus
+from app.release_models import (
+    ReleaseAuditEvent,
+    ReleaseProposal,
+    ReleaseStatus,
+    ReleaseTarget,
+)
 
 schema = MetaData()
 proposals = Table(
@@ -105,14 +110,22 @@ class ReleaseStore:
         acquire: bool = False,
         release: bool = False,
         error_code: str | None = None,
-        applied_revision: str | None = None,
+        applied_target: ReleaseTarget | None = None,
     ) -> ReleaseProposal:
+        applied = (
+            {
+                "applied_revision": applied_target.revision,
+                "applied_state": applied_target.state,
+            }
+            if applied_target
+            else {}
+        )
         updated = proposal.model_copy(
             update={
                 "status": status,
                 "updated_at": datetime.now(UTC),
                 "error_code": error_code,
-                "applied_revision": applied_revision or proposal.applied_revision,
+                **applied,
             }
         )
         with self.engine.begin() as connection:

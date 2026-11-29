@@ -2,7 +2,7 @@ from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 from threading import Event
 from types import SimpleNamespace
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 import requests
@@ -32,6 +32,7 @@ class FlagsmithTransport:
         self.timeout = False
         self.ignore_patch = False
         self.v2 = False
+        self.approvals = None
         self.on_patch = lambda: None
 
     def request(self, method, url, *, headers, params, json, **kwargs):
@@ -41,18 +42,27 @@ class FlagsmithTransport:
         body = {}
         status = 200
         if method == "PATCH":
-            assert path == "featurestates/41/"
-            assert json in (
-                {"feature_state_value": "candidate"},
-                {"feature_state_value": "baseline"},
-            )
-            self.patches.append(json["feature_state_value"])
+            if self.v2:
+                assert (
+                    url
+                    == "https://flagsmith.example/api/__future__/environments/demo/features/20/"
+                )
+                value = json["environment_default"]["value"]["value"]
+                assert json == {
+                    "environment_default": {"value": {"type": "string", "value": value}}
+                }
+            else:
+                assert path == "featurestates/41/"
+                value = json["feature_state_value"]
+                assert json == {"feature_state_value": value}
+            assert value in {"baseline", "candidate"}
+            self.patches.append(value)
             self.on_patch()
             if self.timeout:
                 raise requests.Timeout()
             status = self.patch_status
             if status == 200 and not self.ignore_patch:
-                self.value = json["feature_state_value"]
+                self.value = value
                 self.revision += 1
         elif path == "":
             body = {
@@ -60,7 +70,7 @@ class FlagsmithTransport:
                 "api_key": "demo",
                 "name": "Demo Release",
                 "use_v2_feature_versioning": self.v2,
-                "minimum_change_request_approvals": None,
+                "minimum_change_request_approvals": self.approvals,
             }
         elif path == "featurestates/":
             assert params == {"feature_name": "active_model", "feature": 20, "page": 1}
@@ -68,7 +78,7 @@ class FlagsmithTransport:
                 "next": None,
                 "results": [
                     {
-                        "id": 41,
+                        "id": 40 + self.revision if self.v2 else 41,
                         "feature": 20,
                         "enabled": True,
                         "environment": 13,
@@ -77,6 +87,9 @@ class FlagsmithTransport:
                         "feature_segment": None,
                         "multivariate_feature_state_values": [],
                         "updated_at": f"2026-11-29T00:00:{self.revision:02}Z",
+                        "environment_feature_version": (
+                            str(UUID(int=self.revision)) if self.v2 else None
+                        ),
                     }
                 ],
             }
@@ -290,16 +303,44 @@ def test_invalid_recommendation_and_unqualified_evidence(workflow):
     assert transport.patches == []
 
 
-def test_native_lock_and_v2_block_mutation(workflow):
+def test_native_lock_and_change_requests_block_mutation(workflow):
     client, transport, experiment, _ = workflow
+    transport.v2 = True
     proposal = propose(client, experiment)
     assert action(client, proposal, "approve").status_code == 200
     transport.experiments = [{"feature": {"id": 20}, "status": "running"}]
     result = action(client, proposal, "apply")
     assert result.json()["detail"]["code"] == "release_experiment_locked"
-    transport.v2 = True
+    transport.approvals = 1
     state = client.get(f"{BASE}/state", headers=HEADERS)
-    assert state.json()["detail"]["code"] == "release_versioning_unsupported"
+    assert state.json()["detail"]["code"] == "release_change_requests_enabled"
+    assert transport.patches == []
+
+
+def test_v2_apply_and_rollback_record_new_state_ids(workflow):
+    client, transport, experiment, _ = workflow
+    transport.v2 = True
+    proposal = propose(client, experiment)
+    assert proposal["target"]["versioning"] == "v2"
+    assert proposal["previous"]["state_id"] == 41
+    assert action(client, proposal, "approve").status_code == 200
+    applied = action(client, proposal, "apply")
+    assert applied.status_code == 200, applied.json()
+    assert applied.json()["applied_state"]["state_id"] == 42
+    assert applied.json()["applied_state"]["value"] == "candidate"
+    assert action(client, proposal, "rollback").json()["status"] == "rolled_back"
+    latest = client.get(f"{BASE}/state", headers=HEADERS).json()
+    assert latest["state"]["state_id"] == 43
+    assert latest["state"]["value"] == "baseline"
+    assert transport.patches == ["candidate", "baseline"]
+
+
+def test_review_before_versioning_migration_becomes_stale(workflow):
+    client, transport, experiment, _ = workflow
+    proposal = propose(client, experiment)
+    assert action(client, proposal, "approve").status_code == 200
+    transport.v2 = True
+    assert action(client, proposal, "apply").json()["detail"]["code"] == "release_stale"
     assert transport.patches == []
 
 

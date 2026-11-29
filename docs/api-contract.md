@@ -102,7 +102,7 @@ Application errors return a `detail` object with a stable `code`, a `message`, `
 | 404 | `inference_not_found` |
 | 429 | `provider_rate_limited` or `provider_quota_exceeded` |
 | 500 | `inference_storage_failed` |
-| 502 | Transport failure, provider rejection, or invalid or empty provider response |
+| 502 | Transport failure, provider rejection, or invalid or empty provider response. `provider_output_limit` indicates a token limit was reached before any answer text was generated. |
 | 503 | Invalid inference configuration or Flagsmith routing error |
 | 504 | `provider_timeout` |
 
@@ -129,11 +129,11 @@ Counts, rates, latency, estimated cost and uncertainty are calculated from persi
 | Method and path | Request | Response |
 | --- | --- | --- |
 | `GET /api/experiments/{experiment_id}/analysis` | Experiment UUID | Deterministic evidence with model snapshots, per-arm metrics, candidate-minus-baseline differences, Wilson intervals, paired test details, benchmark limits and promotion blockers. |
-| `GET /api/releases/state` | Operator header | Current Demo Release `active_model` target, enabled status, value and revision. |
+| `GET /api/releases/state` | Operator header | Current Demo Release `active_model` target, enabled status, value, revision and `versioning` (`legacy` or `v2`). |
 | `GET /api/releases/proposals` | Operator header | Up to 50 proposals, most recently updated first. |
 | `POST /api/releases/proposals` | Operator header and `{"experiment_id":"<uuid>"}` | HTTP 201 with the recommendation, evidence snapshot, previous and desired states, and human-readable diff. |
 | `POST /api/releases/proposals/{id}/decision` | Operator header and `{"decision":"approve","confirmed":true}` or `{"decision":"reject","confirmed":true}` | Updated proposal. Advisory proposals can be rejected. |
-| `POST /api/releases/proposals/{id}/apply` | Operator header and `{"confirmed":true}` | Proposal in `applied` after a fresh Flagsmith read confirms the new state. |
+| `POST /api/releases/proposals/{id}/apply` | Operator header and `{"confirmed":true}` | Proposal in `applied` after a fresh Flagsmith read confirms and records `applied_state` and `applied_revision`. |
 | `POST /api/releases/proposals/{id}/rollback` | Operator header and `{"confirmed":true}` | Proposal in `rolled_back` after Flagsmith confirms the saved previous state. |
 | `GET /api/releases/audit` | Operator header | Up to 100 events, newest first. Each includes sequence, proposal ID, action, status, timestamp and any error code. |
 

@@ -2,11 +2,12 @@ import re
 from hashlib import sha256
 from os import getenv
 from urllib.parse import urlsplit
+from uuid import UUID
 
 import requests
 from pydantic import ValidationError
 
-from app.flagsmith_service import FlagsmithSettings
+from app.flagsmith_service import FlagsmithSettings, ModelName
 from app.inference_models import InferenceError
 from app.release_models import ReleaseFlag, ReleaseTarget
 
@@ -67,15 +68,21 @@ class FlagsmithRelease:
         self.key = key
         self.feature_id = int(feature_id)
         self.base = f"{root}/environments/{key}/"
+        self.versioned_base = (
+            f"{root.removesuffix('/api/v1')}/api/__future__/environments/{key}/"
+        )
         self.token = settings.management_key
         self.fingerprint = sha256(self.base.encode()).hexdigest()
 
-    def _call(self, method: str, path: str = "", *, params=None, payload=None):
+    def _call(
+        self, method: str, path: str = "", *, params=None, payload=None, versioned=False
+    ):
         writing = method == "PATCH"
+        base = self.versioned_base if versioned else self.base
         try:
             response = requests.request(
                 method,
-                self.base + path,
+                base + path,
                 headers={"Authorization": f"Api-Key {self.token}"},
                 params=params,
                 json=payload,
@@ -164,15 +171,18 @@ class FlagsmithRelease:
             or type(environment.get("id")) is not int
         ):
             raise invalid_state()
-        if (
-            environment.get("use_v2_feature_versioning") is not False
-            or "minimum_change_request_approvals" not in environment
-            or environment["minimum_change_request_approvals"] is not None
-        ):
+        versioned = environment.get("use_v2_feature_versioning")
+        if type(versioned) is not bool:
             raise InferenceError(
                 409,
                 "release_versioning_unsupported",
-                "Demo Release requires legacy writes and no Flagsmith change requests.",
+                "Could not identify the Flagsmith feature versioning mode.",
+            )
+        if environment.get("minimum_change_request_approvals", False) is not None:
+            raise InferenceError(
+                409,
+                "release_change_requests_enabled",
+                "Demo Release must allow writes without Flagsmith change requests.",
             )
         if verify_unlocked:
             self._verify_experiment_lock()
@@ -205,27 +215,58 @@ class FlagsmithRelease:
             )
         except ValidationError:
             raise invalid_state() from None
+        if versioned:
+            version_id = row.get("environment_feature_version")
+            if not isinstance(version_id, str):
+                raise invalid_state()
+            try:
+                revision = f"{UUID(version_id)}:{revision}"
+            except ValueError:
+                raise invalid_state() from None
         return ReleaseTarget(
-            fingerprint=self.fingerprint, state=state, revision=revision
+            fingerprint=self.fingerprint,
+            state=state,
+            revision=revision,
+            versioning="v2" if versioned else "legacy",
         )
 
-    def write(self, current: ReleaseTarget, desired: ReleaseFlag) -> ReleaseTarget:
+    def write(self, current: ReleaseTarget, value: ModelName) -> ReleaseTarget:
         if (
             current.fingerprint != self.fingerprint
-            or desired.feature_id != self.feature_id
-            or desired != current.state.model_copy(update={"value": desired.value})
-            or desired.value == current.state.value
+            or current.state.feature_id != self.feature_id
+            or value not in {"baseline", "candidate"}
+            or value == current.state.value
         ):
             raise invalid_state()
-        self._call(
-            "PATCH",
-            f"featurestates/{current.state.state_id}/",
-            payload={"feature_state_value": desired.value},
-        )
+        if current.versioning == "v2":
+            self._call(
+                "PATCH",
+                f"features/{self.feature_id}/",
+                payload={
+                    "environment_default": {"value": {"type": "string", "value": value}}
+                },
+                versioned=True,
+            )
+        else:
+            self._call(
+                "PATCH",
+                f"featurestates/{current.state.state_id}/",
+                payload={"feature_state_value": value},
+            )
         try:
             verified = self.read_flagsmith_state()
         except InferenceError:
             raise self.uncertain_write() from None
-        if verified.state != desired:
+        expected = current.state.model_copy(update={"value": value})
+        if (
+            verified.versioning != current.versioning
+            or verified.revision == current.revision
+            or verified.state.model_dump(exclude={"state_id"})
+            != expected.model_dump(exclude={"state_id"})
+            or (
+                current.versioning == "legacy"
+                and verified.state.state_id != expected.state_id
+            )
+        ):
             raise self.uncertain_write()
         return verified

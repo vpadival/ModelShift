@@ -75,6 +75,7 @@ class ReleaseTarget(BaseModel):
     fingerprint: str
     state: ReleaseFlag
     revision: str
+    versioning: Literal["legacy", "v2"] = "legacy"
 
 
 class ReleaseProposal(BaseModel):
@@ -93,6 +94,7 @@ class ReleaseProposal(BaseModel):
     diff: str
     error_code: str | None = None
     applied_revision: str | None = None
+    applied_state: ReleaseFlag | None = None
 
 
 class CreateProposal(BaseModel):

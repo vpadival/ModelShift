@@ -114,7 +114,7 @@ class ChatCompletionsProvider:
                 timeout=self._timeout_seconds,
                 allow_redirects=False,
             ) as response:
-                return self._response(response)
+                return self._response(response, request.max_output_tokens)
         except requests.Timeout:
             raise InferenceError(
                 504,
@@ -130,7 +130,9 @@ class ChatCompletionsProvider:
                 retryable=True,
             ) from None
 
-    def _response(self, response: requests.Response) -> ProviderResult:
+    def _response(
+        self, response: requests.Response, max_output_tokens: int
+    ) -> ProviderResult:
         if response.status_code == 429:
             raise _rate_limit(response, self.label)
         if response.status_code != 200:
@@ -146,7 +148,9 @@ class ChatCompletionsProvider:
 
         try:
             payload = response.json()
-            output = payload["choices"][0]["message"].get("content")
+            choice = payload["choices"][0]
+            output = choice["message"].get("content")
+            finish_reason = choice.get("finish_reason")
             provider_model_id = payload.get("model")
             raw_usage = payload.get("usage")
         except (ValueError, AttributeError, IndexError, KeyError, TypeError):
@@ -166,9 +170,19 @@ class ChatCompletionsProvider:
                 )
 
         if not isinstance(output, str) or not output.strip():
-            error = InferenceError(
-                502, "provider_no_output", f"{self.label} returned no text."
-            )
+            if finish_reason == "length" or (
+                usage is not None and usage.output_tokens == max_output_tokens
+            ):
+                error = InferenceError(
+                    502,
+                    "provider_output_limit",
+                    f"{self.label} reached a token limit before returning text. "
+                    "Increase Max output tokens or shorten the prompt.",
+                )
+            else:
+                error = InferenceError(
+                    502, "provider_no_output", f"{self.label} returned no text."
+                )
             error.usage = usage
             error.provider_model_id = (
                 provider_model_id if isinstance(provider_model_id, str) else None

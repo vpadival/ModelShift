@@ -160,27 +160,30 @@ class ReleaseService:
             ):
                 raise _stale()
             current = management.read_flagsmith_state(verify_unlocked=True)
-            previous, desired = (
-                (proposal.desired, proposal.previous)
+            previous = (
+                (proposal.applied_state or proposal.desired)
                 if rollback
-                else (proposal.previous, proposal.desired)
+                else proposal.previous
             )
+            desired = proposal.previous if rollback else proposal.desired
             revision = (
                 proposal.applied_revision if rollback else proposal.target.revision
             )
             if (
                 current.fingerprint != proposal.target.fingerprint
+                or current.versioning != proposal.target.versioning
                 or current.state != previous
                 or current.revision != revision
             ):
                 raise _stale()
-            verified = management.write(current, desired)
+            verified = management.write(current, desired.value)
         except InferenceError as exc:
             code = exc.detail.code
             stale = code in {
                 "release_stale",
                 "release_flag_invalid",
                 "release_versioning_unsupported",
+                "release_change_requests_enabled",
             }
             self.store.transition(
                 working,
@@ -195,7 +198,7 @@ class ReleaseService:
             "rolled_back" if rollback else "applied",
             "rolled_back" if rollback else "applied",
             release=True,
-            applied_revision=verified.revision if not rollback else None,
+            applied_target=verified if not rollback else None,
         )
 
 

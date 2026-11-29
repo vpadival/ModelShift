@@ -27,6 +27,8 @@ Set both `*_INPUT_USD_PER_MILLION` and `*_OUTPUT_USD_PER_MILLION` for each model
 
 Open **Playground → Side by side** and select any two models offered for the current provider. The picker starts with your configured baseline and candidate. Selections apply to the current comparison only. Routed inference and benchmark jobs still use the backend model configuration.
 
+The Playground starts at 2,048 output tokens. On reasoning models, the completion budget can include tokens used for reasoning. If the provider reaches a token limit before returning an answer, ModelShift reports `provider_output_limit` and retains the reported usage and estimated cost. Increase the limit or shorten the prompt before trying again. [Groq reasoning guide](https://console.groq.com/docs/reasoning)
+
 Use the optional comma-separated `MODELSHIFT_COMPARISON_MODEL_IDS` setting for additional approved Chat Completions model IDs. Add models available to your provider account, then restart the backend. The built-in list includes Qwen3.8 27B for Groq, currently a preview model. [Groq model catalog](https://console.groq.com/docs/models)
 
 ## Development mock

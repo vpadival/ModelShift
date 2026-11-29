@@ -47,7 +47,7 @@ export function Playground({ notify, models }: { notify: Notify; models?: ModelL
   const [identifier, setIdentifier] = useState('modelshift-demo')
   const [temperature, setTemperature] = useState('0.2')
   const [providerDefault, setProviderDefault] = useState(false)
-  const [tokens, setTokens] = useState('1024')
+  const [tokens, setTokens] = useState('2048')
   const [busy, setBusy] = useState(false)
   const [results, setResults] = useState<InferenceResult[]>([])
   const [response, setResponse] = useState<unknown>()
@@ -169,6 +169,7 @@ export function Playground({ notify, models }: { notify: Notify; models?: ModelL
             <label className="field"><span>Max output tokens</span>
               <input type="number" min={1} max={4096} step={1} required value={tokens}
                 onChange={(event) => setTokens(event.target.value)} />
+              <small>May include reasoning tokens on reasoning models.</small>
             </label>
           </div>
           <label className="check-field"><input type="checkbox" checked={providerDefault}

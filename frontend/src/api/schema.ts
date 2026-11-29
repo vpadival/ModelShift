@@ -268,6 +268,7 @@ export type ReleaseTarget = {
   fingerprint: string
   state: ReleaseFlag
   revision: string
+  versioning: 'legacy' | 'v2'
 }
 
 type Recommendation = 'retain_baseline' | 'controlled_rollout' | 'promote_candidate' | 'collect_more_data'
@@ -290,6 +291,7 @@ export type ReleaseProposal = {
   diff: string
   error_code: string | null
   applied_revision: string | null
+  applied_state: ReleaseFlag | null
 }
 
 export type ReleaseAuditEvent = {

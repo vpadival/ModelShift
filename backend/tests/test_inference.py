@@ -67,10 +67,12 @@ def _http_response(status=200, body=None, headers=None):
     return response_context
 
 
-def _completion(output="Provider response", usage=None):
+def _completion(output="Provider response", usage=None, finish_reason=None):
     return _http_response(
         body={
-            "choices": [{"message": {"content": output}}],
+            "choices": [
+                {"message": {"content": output}, "finish_reason": finish_reason}
+            ],
             "model": "served-model-snapshot",
             "usage": usage,
         }
@@ -264,6 +266,39 @@ def test_comparison_keeps_success_when_other_model_fails(monkeypatch, api):
     assert failed["usage"]["input_tokens"] == 5
     assert succeeded["status"] == "succeeded"
     read_flags.assert_not_called()
+
+
+@pytest.mark.parametrize(("finish_reason", "tokens"), [("length", 900), (None, 1024)])
+def test_empty_groq_completion_at_token_limit_is_explained(
+    monkeypatch, api, finish_reason, tokens
+):
+    client, _, _, _ = api
+    monkeypatch.setenv("MODELSHIFT_INFERENCE_PROVIDER", "groq")
+    monkeypatch.setenv("GROQ_API_KEY", "test-groq-credential")
+    post = Mock(
+        return_value=_completion(
+            output=None,
+            usage={"prompt_tokens": 79, "completion_tokens": tokens},
+            finish_reason=finish_reason,
+        )
+    )
+    monkeypatch.setattr(providers.requests, "post", post)
+
+    response = client.post(
+        "/api/inference", json={**REQUEST, "max_output_tokens": 1024}
+    )
+
+    assert response.status_code == 502
+    error = response.json()["detail"]
+    assert error["code"] == "provider_output_limit"
+    assert "Increase Max output tokens" in error["message"]
+    assert not error["retryable"]
+    post.assert_called_once()
+    record = client.get(f"/api/inference/{error['inference_id']}").json()
+    assert record["usage"]["output_tokens"] == tokens
+    assert record["provider_model_id"] == "served-model-snapshot"
+    assert record["estimated_cost_usd"] is not None
+    assert not record["benchmark_eligible"]
 
 
 def test_mock_is_deterministic_and_excluded_from_benchmarks(monkeypatch, api):
