@@ -167,6 +167,7 @@ class BenchmarkRunner:
         budget = config.max_estimated_usd
         spent = Decimal(0)
         next_request_at = 0.0
+        completed_attempt = False
 
         with native_events(flags_settings) if native else nullcontext() as events:
             for sequence, slot in enumerate(plan(experiment, selected), start=1):
@@ -179,6 +180,7 @@ class BenchmarkRunner:
                 attempt = self._execute(
                     experiment, dataset, provider, flagsmith, slot, sequence
                 )
+                completed_attempt = completed_attempt or attempt.status == "completed"
                 if attempt.provider_called:
                     next_request_at = monotonic() + config.request_interval_seconds
                 if events is not None:
@@ -191,7 +193,7 @@ class BenchmarkRunner:
                     spent += attempt.estimated_cost_usd
                     if spent > budget:
                         return "benchmark_budget_exhausted"
-        return None
+        return None if completed_attempt else "benchmark_no_completed_attempts"
 
     def _ready(self, experiment_id: UUID, deadline: float) -> bool:
         while not self.stopping.is_set() and not self.store.cancelled(experiment_id):

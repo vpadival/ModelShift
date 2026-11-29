@@ -54,7 +54,7 @@ def api(monkeypatch, tmp_path):
     monkeypatch.setattr(flagsmith, "_read_flags", read_flags)
     monkeypatch.setitem(app.dependency_overrides, flagsmith_service, lambda: flagsmith)
 
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://127.0.0.1") as client:
         yield client, flags, read_flags, db_path
 
 

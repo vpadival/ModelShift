@@ -30,6 +30,8 @@ Use [mock inference settings](inference.md#development-mock) for a no-network pa
 
 Task success, intent accuracy, action accuracy, escalation accuracy, format compliance, and error rate use all **finished** attempts as the denominator, including routing, provider, and interrupted failures. Format failures score zero on all accuracy metrics. Errors count execution failures. Progress shows planned, attempted and finished separately, so unattempted work remains visible. Latency covers assignment, local processing, and the provider call through scoring. P95 is nearest rank. Missing durations are omitted from latency only.
 
+A run with no completed inference attempts is marked failed. The report still contains its finished failure rows and denominators.
+
 Token totals sum reported counts and include counts of reporting attempts. Estimated total cost is null when any attempted provider call lacks pricing or usage. Cost per success divides a fully known total by exact successes, when there are any.
 
 ## Worker and budgets

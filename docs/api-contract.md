@@ -95,10 +95,11 @@ The backend stores metadata for both successful and failed provider attempts. Th
 
 ## Inference errors
 
-Application errors return a `detail` object with a stable `code`, a `message`, `retryable`, and nullable `retry_after_seconds`. A routed failure has an `inference_id` after metadata is saved. Invalid request data uses FastAPI's `422` validation response.
+Application inference errors return a `detail` object with a stable `code`, a `message`, `retryable`, and nullable `retry_after_seconds`. A routed failure has an `inference_id` after metadata is saved. Invalid request data returns HTTP `422` with field locations, messages, and types. Submitted input values are omitted. Use the same origin for browser API writes and a loopback host for this local application.
 
 | HTTP status | Inference errors |
 | --- | --- |
+| 403 | `cross_origin_write` when a browser attempts an API write from another origin |
 | 404 | `inference_not_found` |
 | 429 | `provider_rate_limited` or `provider_quota_exceeded` |
 | 500 | `inference_storage_failed` |

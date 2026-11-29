@@ -185,7 +185,7 @@ def workflow(tmp_path, monkeypatch):
         lambda _: SimpleNamespace(generate=generate),
     )
     experiment = seed()
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://127.0.0.1") as client:
         yield client, transport, experiment, analyst
 
 
@@ -412,6 +412,15 @@ def test_unknown_proposal_and_operator_key(workflow):
     )
     assert action(client, {"id": str(uuid4())}, "apply").status_code == 404
     assert transport.patches == []
+
+
+def test_operator_responses_are_not_cacheable(workflow):
+    client, _, _, _ = workflow
+    assert (
+        client.get(f"{BASE}/state", headers=HEADERS).headers["cache-control"]
+        == "no-store"
+    )
+    assert client.get(f"{BASE}/audit").headers["cache-control"] == "no-store"
 
 
 def test_demo_environment_must_be_separate(workflow, monkeypatch):

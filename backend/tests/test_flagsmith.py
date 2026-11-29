@@ -48,7 +48,7 @@ def test_routes_and_checks_sdk_without_exposure(monkeypatch, sdk, sdk_flags):
     monkeypatch.delenv("FLAGSMITH_MANAGEMENT_API_KEY", raising=False)
     sdk_flags.flags["ai_model_variant"].experiment = ExperimentMetadata(1, "A/B", True)
 
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://127.0.0.1") as client:
         status = client.get("/api/integrations/status")
         flags = client.get("/api/flags")
         first = client.get("/api/flags/evaluate", params={"identifier": "account-42"})
@@ -152,7 +152,7 @@ def test_unavailable_sdk_fails_explicitly_and_hides_error(monkeypatch, sdk, sdk_
     sdk.get_environment_flags.side_effect = FlagsmithAPIError("upstream detail")
     sdk.get_identity_flags.side_effect = FlagsmithAPIError("upstream detail")
 
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://127.0.0.1") as client:
         assert client.get("/api/integrations/status").json()["sdk"] == "unavailable"
         for path in ("/api/flags", "/api/flags/evaluate?identifier=account-42"):
             response = client.get(path)
@@ -165,7 +165,7 @@ def test_missing_sdk_key_and_invalid_identifier(monkeypatch, sdk):
     monkeypatch.delenv("FLAGSMITH_SDK_ENVIRONMENT_KEY", raising=False)
     monkeypatch.delenv("FLAGSMITH_MANAGEMENT_API_KEY", raising=False)
 
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://127.0.0.1") as client:
         assert client.get("/api/integrations/status").json()["sdk"] == "not_configured"
         response = client.get("/api/flags")
         assert response.status_code == 503
@@ -183,7 +183,7 @@ def test_missing_sdk_key_and_invalid_identifier(monkeypatch, sdk):
         (200, [], "not_configured", False),
         (200, [{"status": "created"}], "created", False),
         (200, [{"status": "pending_connection"}], "pending_connection", False),
-        (200, [{"status": "connected"}], "connected", True),
+        (200, [{"status": "connected"}], "connected", False),
         (200, [{"status": "errored"}], "errored", False),
         (200, [{"status": "unknown"}], "unavailable", None),
         (403, {}, "unavailable", None),
@@ -220,6 +220,25 @@ def test_warehouse_status_uses_separate_management_credentials(
         timeout=3,
         allow_redirects=False,
     )
+
+
+@pytest.mark.parametrize(
+    "sdk_key, ready", [("test-development", True), ("test-other", False)]
+)
+def test_native_readiness_belongs_to_the_sdk_environment(monkeypatch, sdk_key, ready):
+    service = FlagsmithService(
+        FlagsmithSettings(
+            sdk_key=sdk_key,
+            management_environment_key="test-development",
+        )
+    )
+    monkeypatch.setattr(service, "_warehouse_status", lambda: "connected")
+    monkeypatch.setattr(service, "get_flags", lambda: Mock(missing_flags=[]))
+
+    status = service.status()
+
+    assert status.warehouse == "connected"
+    assert status.native_warehouse_ready is ready
 
 
 def test_installed_sdk_wire_contract(monkeypatch, sdk_flags):

@@ -27,7 +27,7 @@ Use the Flagsmith dashboard for setup. Confirm the project, target environment, 
 
 Open **Environment Settings → Warehouse** for the same development environment. The warehouse should show **Connected** before you rely on native experimentation. Flagsmith Cloud offers a managed warehouse. A self-hosted instance needs `EXPERIMENTATION_ENABLED=true` on the Flagsmith API and a supported warehouse. For a local trial, Flagsmith can store events in its own PostgreSQL database. [Cloud warehouse setup](https://docs.flagsmith.com/experimentation/connect-a-warehouse) · [Self-hosted setup](https://docs.flagsmith.com/experimentation/self-hosting)
 
-With Management API configuration in place, `GET /api/integrations/status` checks Flagsmith's environment warehouse connection list. Only `connected` means ready. Missing configuration, permission errors, and unsupported server versions leave readiness unknown. The dashboard can confirm the connection independently. This check neither sends a test event nor starts an experiment. [Flagsmith experiment setup](https://docs.flagsmith.com/experimentation/set-up-with-a-coding-agent)
+With Management API configuration in place, `GET /api/integrations/status` checks Flagsmith's environment warehouse connection list. Native readiness requires a connected warehouse, a reachable SDK and the same public environment key in both settings. Missing management configuration, permission errors, and unsupported server versions leave warehouse readiness unknown. This read-only check sends no events. [Flagsmith experiment setup](https://docs.flagsmith.com/experimentation/set-up-with-a-coding-agent)
 
 ## Optional live smoke test
 

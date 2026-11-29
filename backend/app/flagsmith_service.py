@@ -259,6 +259,11 @@ class FlagsmithService:
             native_warehouse_ready=(
                 None
                 if warehouse in ("not_checked", "unavailable")
-                else warehouse == "connected"
+                else (
+                    warehouse == "connected"
+                    and sdk == "reachable"
+                    and self.settings.sdk_key
+                    == self.settings.management_environment_key
+                )
             ),
         )

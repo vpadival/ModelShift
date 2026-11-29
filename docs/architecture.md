@@ -6,11 +6,11 @@
 | --- | --- |
 | `frontend/` | React, TypeScript, Vite, Tailwind CSS, and Lucide. The status shell calls the API through an HTTP client. |
 | `backend/` | FastAPI application, Pydantic response schema, and pytest tests. |
-| `datasets/` | Reserved for versioned evaluation fixtures. |
-| `scripts/` | Reserved for repeatable local development and demo scripts. |
+| `datasets/` | Versioned synthetic support tasks and the scoring policy. |
+| `scripts/` | Reserved for local development and demo scripts. |
 | `docs/` | Architecture and API contracts. |
 
-The browser requests `GET /api/health` from the frontend origin. Vite proxies `/api/` to FastAPI on port 8080 in development and preview. This keeps the HTTP contract independent of the backend host and avoids cross-origin setup in development. A future static deployment needs a reverse proxy that serves the frontend and forwards `/api/` on the same origin.
+The browser requests the local API through the frontend origin. Vite proxies `/api/` to FastAPI on port 8080 by default. The backend accepts loopback hostnames and same-origin browser writes. Deployment beyond loopback requires a separately configured gateway and access policy.
 
 FastAPI serves liveness without external dependencies. The frontend shows checking, reachable, or unavailable and lets the user recheck manually. The [API contract](api-contract.md) defines what counts as a successful response.
 
@@ -24,14 +24,14 @@ Diagnostic evaluations are transient and emit no exposures. A Flagsmith outage o
 
 The inference service maps Flagsmith's `baseline` and `candidate` aliases to two backend-configured model IDs. The provider interface accepts a generation request and one validated model configuration. OpenAI and Groq use fixed API endpoints and separate backend credentials. The development mock is explicitly opt-in and its records are ineligible for benchmark and experiment analysis.
 
-Comparison calls the two model configurations directly with the same generation settings and has no Flagsmith dependency. Routed inference records the assignment metadata alongside the provider outcome. Native experiment events can be added at the point where real output is served and a conversion is defined.
+Comparison calls the two model configurations directly with the same generation settings and has no Flagsmith dependency. Routed inference records the assignment metadata alongside the provider outcome. The dedicated native benchmark path can record SDK events when enabled for an approved experiment.
 
 SQLAlchemy persists inference metadata to SQLite. Prompts, model outputs and identity IDs are omitted from storage. See [inference setup](inference.md) for configuration and cost calculation.
 
-## Planned components
+## Release control and dashboard
 
-- **Releases.** The backend will create release proposals from evaluation results. An explicit human approval will precede any flag change through the Flagsmith Management API or CLI. Management and provider credentials belong on the backend.
-- **UI.** Add shadcn/ui components and Recharts as experiment and release screens need them.
+- **Releases.** The backend creates proposals from completed real runs. The operator approves and applies changes separately. A durable lock, fresh Flagsmith reads and post-write verification guard apply and rollback. Management and provider credentials belong on the backend.
+- **UI.** The dashboard provides routing diagnostics, inference, benchmark results, analyst recommendations, and operator-protected release controls and audit history.
 
 ## Benchmarking
 

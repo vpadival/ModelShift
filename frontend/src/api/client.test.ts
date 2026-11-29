@@ -61,3 +61,21 @@ test('accepts the draft delete endpoint’s empty response', async () => {
   await expect(api.deleteExperiment('draft-id')).resolves.toBeUndefined()
   expect(fetchMock).toHaveBeenCalledWith('/api/experiments/draft-id', expect.objectContaining({ method: 'DELETE' }))
 })
+
+test('uses separate, explicitly confirmed release actions without following redirects', async () => {
+  const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(Response.json({})))
+  vi.stubGlobal('fetch', fetchMock)
+
+  await api.changeProposal('test-operator', 'proposal-id', 'approve')
+  await api.changeProposal('test-operator', 'proposal-id', 'apply')
+  await api.changeProposal('test-operator', 'proposal-id', 'rollback')
+
+  expect(fetchMock.mock.calls.map(([path, options]) => [
+    path, options.method, options.redirect, options.headers['X-ModelShift-Operator'],
+    JSON.parse(options.body),
+  ])).toEqual([
+    ['/api/releases/proposals/proposal-id/decision', 'POST', 'error', 'test-operator', { decision: 'approve', confirmed: true }],
+    ['/api/releases/proposals/proposal-id/apply', 'POST', 'error', 'test-operator', { confirmed: true }],
+    ['/api/releases/proposals/proposal-id/rollback', 'POST', 'error', 'test-operator', { confirmed: true }],
+  ])
+})

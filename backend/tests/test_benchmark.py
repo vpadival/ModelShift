@@ -123,7 +123,7 @@ def test_paired_api_crud_run_results_and_export(monkeypatch, mock_settings):
         InferenceError(504, "provider_timeout", "Timed out."),
     ]
     monkeypatch.setattr(benchmark_runner, "build_provider", lambda _: fake)
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://127.0.0.1") as client:
         deleted = _create(client, name="delete-me")
         assert client.delete(deleted).status_code == 204
         assert client.get(deleted).status_code == 404
@@ -177,7 +177,7 @@ def test_flagsmith_ab_slots_are_stable_unique_and_independent(
         "FlagsmithService",
         Mock(return_value=Mock(evaluate=allocation)),
     )
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://127.0.0.1") as client:
         url = _create(client, mode="flagsmith_ab", task_limit=5, max_requests=10)
         assert client.post(f"{url}/run").status_code == 202
         assert _terminal(client, url)["state"] == "completed"
@@ -191,6 +191,25 @@ def test_flagsmith_ab_slots_are_stable_unique_and_independent(
     assert all(row["output"].startswith("[MOCK]") for row in report["attempts"])
 
 
+def test_run_with_only_failures_keeps_attempts_and_reports_failed(
+    monkeypatch, mock_settings
+):
+    fake = Mock()
+    fake.generate.side_effect = InferenceError(504, "provider_timeout", "Timed out.")
+    monkeypatch.setattr(benchmark_runner, "build_provider", lambda _: fake)
+    with TestClient(app, base_url="http://127.0.0.1") as client:
+        url = _create(client)
+        assert client.post(f"{url}/run").status_code == 202
+        finished = _terminal(client, url)
+        assert finished["state"] == "failed"
+        assert finished["stop_reason"] == "benchmark_no_completed_attempts"
+        report = client.get(f"{url}/results").json()
+
+    assert report["overall"]["attempted"] == 2
+    assert report["overall"]["errors"] == 2
+    assert report["overall"]["task_success_rate"] == 0
+
+
 def test_running_cancel_finishes_only_the_in_flight_attempt(monkeypatch, mock_settings):
     began, release = Event(), Event()
 
@@ -202,7 +221,7 @@ def test_running_cancel_finishes_only_the_in_flight_attempt(monkeypatch, mock_se
     monkeypatch.setattr(
         benchmark_runner, "build_provider", lambda _: Mock(generate=generate)
     )
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://127.0.0.1") as client:
         url = _create(client, task_limit=5, max_requests=10)
         try:
             assert client.post(f"{url}/run").status_code == 202
@@ -247,7 +266,7 @@ def test_restart_marks_interrupted_attempt_failed_and_retains_queued_job(mock_se
 
 
 def test_cancellation_interrupts_request_pacing(mock_settings):
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://127.0.0.1") as client:
         url = _create(client, request_interval_seconds=20)
         assert client.post(f"{url}/run").status_code == 202
         deadline = monotonic() + 5
@@ -267,7 +286,7 @@ def test_cancellation_interrupts_request_pacing(mock_settings):
 def test_budget_protects_provider_and_stops_after_unknown_cost(
     monkeypatch, mock_settings
 ):
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://127.0.0.1") as client:
         assert (
             client.post(
                 "/api/experiments",
