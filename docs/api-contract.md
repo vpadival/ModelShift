@@ -54,7 +54,7 @@ Both flag endpoints return `503` with a body such as `{"detail":{"code":"flagsmi
 
 ## GET /api/models
 
-Returns the two configured model entries in baseline, candidate order. Each entry includes `alias`, `model_id`, `provider`, `is_mock`, and optional USD price per million tokens for input and output. Invalid or missing backend configuration returns `503`.
+Returns the two configured model entries in baseline, candidate order. Each entry includes `alias`, `model_id`, `provider` (`openai`, `groq`, or `mock`), `is_mock`, and optional USD price per million tokens for input and output. Invalid or missing backend configuration returns `503`.
 
 ## POST /api/inference
 

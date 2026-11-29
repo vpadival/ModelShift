@@ -312,3 +312,42 @@ def test_unusable_database_is_reported_before_provider_call(monkeypatch, api):
     assert response.status_code == 500
     assert response.json()["detail"]["code"] == "inference_storage_failed"
     post.assert_not_called()
+
+
+def test_groq_comparison_uses_its_key_and_fixed_endpoint(monkeypatch, api):
+    client, _, read_flags, _ = api
+    monkeypatch.setenv("MODELSHIFT_INFERENCE_PROVIDER", "groq")
+    monkeypatch.setenv("MODELSHIFT_BASELINE_MODEL_ID", "openai/gpt-oss-20b")
+    monkeypatch.setenv("MODELSHIFT_CANDIDATE_MODEL_ID", "openai/gpt-oss-120b")
+    monkeypatch.setenv("GROQ_API_KEY", "")
+    post = Mock(
+        return_value=_completion(usage={"prompt_tokens": 18, "completion_tokens": 40})
+    )
+    monkeypatch.setattr(providers.requests, "post", post)
+
+    assert client.get("/api/models").status_code == 503
+    post.assert_not_called()
+    monkeypatch.setenv("GROQ_API_KEY", "test-groq-key")
+    response = client.post("/api/inference/compare", json={"prompt": PROMPT})
+
+    assert response.status_code == 200
+    assert "test-groq-key" not in response.text
+    results = response.json()["results"]
+    assert [result["provider"] for result in results] == ["groq", "groq"]
+    assert [result["model_id"] for result in results] == [
+        "openai/gpt-oss-20b",
+        "openai/gpt-oss-120b",
+    ]
+    for call, result in zip(post.call_args_list, results, strict=True):
+        assert call.args == (providers.GROQ_URL,)
+        assert call.kwargs["headers"] == {"Authorization": "Bearer test-groq-key"}
+        assert call.kwargs["allow_redirects"] is False
+        assert call.kwargs["json"] == {
+            "model": result["model_id"],
+            "temperature": 0.2,
+            "messages": [{"role": "user", "content": PROMPT}],
+            "max_completion_tokens": 256,
+        }
+        assert result["usage"] == {"input_tokens": 18, "output_tokens": 40}
+        assert client.get(f"/api/inference/{result['id']}").json()["provider"] == "groq"
+    read_flags.assert_not_called()

@@ -15,7 +15,7 @@ from pydantic import (
 
 from app.flagsmith_service import ModelName
 
-ProviderName = Literal["openai", "mock"]
+ProviderName = Literal["openai", "groq", "mock"]
 RoutingSource = Literal["multivariate", "active_model", "comparison"]
 Identity = Annotated[
     str, Field(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9._:-]+$")
@@ -69,7 +69,11 @@ class InferenceRequest(GenerationRequest):
 
 class ModelConfig(BaseModel):
     alias: ModelName
-    model_id: str = Field(min_length=1, max_length=200, pattern=r"^[A-Za-z0-9._:-]+$")
+    model_id: str = Field(
+        min_length=1,
+        max_length=200,
+        pattern=r"^[A-Za-z0-9._:-]+(?:/[A-Za-z0-9._-]+)?$",
+    )
     provider: ProviderName
     input_usd_per_million: Price | None = None
     output_usd_per_million: Price | None = None
@@ -80,6 +84,7 @@ class InferenceSettings(BaseModel):
     candidate: ModelConfig
     app_env: Literal["development", "test", "production"] = "production"
     openai_api_key: SecretStr = SecretStr("")
+    groq_api_key: SecretStr = SecretStr("")
     timeout_seconds: float = Field(default=30, ge=1, le=120, allow_inf_nan=False)
 
     @model_validator(mode="after")
@@ -95,6 +100,11 @@ class InferenceSettings(BaseModel):
             and not self.openai_api_key.get_secret_value()
         ):
             raise ValueError("OpenAI API key is required.")
+        if (
+            self.baseline.provider == "groq"
+            and not self.groq_api_key.get_secret_value()
+        ):
+            raise ValueError("Groq API key is required.")
         return self
 
     @classmethod
@@ -118,6 +128,7 @@ class InferenceSettings(BaseModel):
                     **configs,
                     "app_env": getenv("MODELSHIFT_APP_ENV", "production").strip(),
                     "openai_api_key": getenv("OPENAI_API_KEY", "").strip(),
+                    "groq_api_key": getenv("GROQ_API_KEY", "").strip(),
                     "timeout_seconds": getenv(
                         "MODELSHIFT_PROVIDER_TIMEOUT_SECONDS", "30"
                     ),

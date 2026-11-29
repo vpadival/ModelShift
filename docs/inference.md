@@ -2,9 +2,22 @@
 
 Add the inference settings from the root `.env.example` to your existing ignored `.env`. Keep provider credentials in backend environment variables. Both model configurations share a provider and the same generation request.
 
-## Real provider
+## Groq free tier
 
-Set `MODELSHIFT_INFERENCE_PROVIDER=openai` and supply `OPENAI_API_KEY`. Set `MODELSHIFT_BASELINE_MODEL_ID` and `MODELSHIFT_CANDIDATE_MODEL_ID` to Chat Completions model IDs available to your account. Examples are `gpt-4.1-mini` and `gpt-4.1-nano`. To compare models that require their default sampling behavior, send `"temperature": null` to omit the temperature for both. [Chat Completions reference](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create)
+Create a key in the [Groq Console](https://console.groq.com/keys) and keep your account on the Free tier for card-free access within its rate limits. Edit any existing inference entries in your root `.env` to use:
+
+```dotenv
+MODELSHIFT_INFERENCE_PROVIDER=groq
+GROQ_API_KEY=your_groq_key
+MODELSHIFT_BASELINE_MODEL_ID=openai/gpt-oss-20b
+MODELSHIFT_CANDIDATE_MODEL_ID=openai/gpt-oss-120b
+```
+
+The `openai/` prefix is part of Groq's model IDs. Both requests use the Groq API and your Groq key. Leave the pricing fields blank unless you want cost estimates using explicit rates. [Groq billing FAQ](https://console.groq.com/docs/billing-faqs) · [Groq rate limits](https://console.groq.com/docs/rate-limits)
+
+## OpenAI
+
+Set `MODELSHIFT_INFERENCE_PROVIDER=openai` and supply `OPENAI_API_KEY`. Set `MODELSHIFT_BASELINE_MODEL_ID` and `MODELSHIFT_CANDIDATE_MODEL_ID` to Chat Completions model IDs available to your account. Examples are `gpt-6.1-terra` and `gpt-6-luna`. To compare models that require their default sampling behavior, send `"temperature": null` to omit the temperature for both. [Chat Completions reference](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create)
 
 The provider connect and read timeouts default to 30 seconds. Set `MODELSHIFT_PROVIDER_TIMEOUT_SECONDS` to a value from 1 to 120. The backend reports timeouts and rate limits and forwards a numeric `Retry-After` when provided. Clients decide whether to retry.
 
@@ -32,7 +45,11 @@ uv --directory backend run --locked --no-managed-python --env-file ../.env uvico
 If port 8080 is occupied, use `--port 8081` and use 8081 in the URLs below. Open [Swagger UI](http://127.0.0.1:8080/docs) or send a comparison in PowerShell:
 
 ```powershell
-$body = @{ prompt = 'Summarize how leaves change color in autumn.' } | ConvertTo-Json
+$body = @{
+    prompt = 'Explain in one sentence why leaves change color.'
+    temperature = $null
+    max_output_tokens = 1024
+} | ConvertTo-Json
 Invoke-RestMethod http://127.0.0.1:8080/api/inference/compare -Method Post -ContentType 'application/json' -Body $body
 ```
 

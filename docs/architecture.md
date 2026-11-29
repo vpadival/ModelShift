@@ -22,7 +22,7 @@ Diagnostic evaluations are transient and emit no exposures. A Flagsmith outage o
 
 ## Inference
 
-The inference service maps Flagsmith's `baseline` and `candidate` aliases to two backend-configured model IDs. The provider interface accepts a generation request and one validated model configuration. OpenAI uses a fixed API endpoint. The development mock is explicitly opt-in and its records are ineligible for benchmark and experiment analysis.
+The inference service maps Flagsmith's `baseline` and `candidate` aliases to two backend-configured model IDs. The provider interface accepts a generation request and one validated model configuration. OpenAI and Groq use fixed API endpoints and separate backend credentials. The development mock is explicitly opt-in and its records are ineligible for benchmark and experiment analysis.
 
 Comparison calls the two model configurations directly with the same generation settings and has no Flagsmith dependency. Routed inference records the assignment metadata alongside the provider outcome. Native experiment events can be added at the point where real output is served and a conversion is defined.
 

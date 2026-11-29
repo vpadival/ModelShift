@@ -13,6 +13,7 @@ from app.inference_models import (
 )
 
 OPENAI_URL = "https://api.openai.com/v1/chat/completions"
+GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 QUOTA_CODES = {
     "insufficient_quota",
     "credit_balance_exhausted",
@@ -60,7 +61,7 @@ def _retry_after(response: requests.Response) -> int | None:
     )
 
 
-def _rate_limit(response: requests.Response) -> InferenceError:
+def _rate_limit(response: requests.Response, label: str) -> InferenceError:
     try:
         payload = response.json()
         code = payload["error"]["code"]
@@ -68,12 +69,12 @@ def _rate_limit(response: requests.Response) -> InferenceError:
         code = None
     if isinstance(code, str) and code in QUOTA_CODES:
         return InferenceError(
-            429, "provider_quota_exceeded", "OpenAI quota is exhausted."
+            429, "provider_quota_exceeded", f"{label} quota is exhausted."
         )
     return InferenceError(
         429,
         "provider_rate_limited",
-        "OpenAI rate limited the request.",
+        f"{label} rate limited the request.",
         retryable=True,
         retry_after_seconds=_retry_after(response),
     )
@@ -83,7 +84,11 @@ def _token_count(value: object) -> int | None:
     return value if type(value) is int and value >= 0 else None
 
 
-class OpenAIProvider:
+class ChatCompletionsProvider:
+    endpoint: str
+    label: str
+    send_store_option = False
+
     def __init__(self, api_key: str, timeout_seconds: float):
         self._api_key = api_key
         self._timeout_seconds = timeout_seconds
@@ -95,13 +100,14 @@ class OpenAIProvider:
             "model": model_config.model_id,
             "messages": [{"role": "user", "content": request.prompt}],
             "max_completion_tokens": request.max_output_tokens,
-            "store": False,
         }
+        if self.send_store_option:
+            payload["store"] = False
         if request.temperature is not None:
             payload["temperature"] = request.temperature
         try:
             with requests.post(
-                OPENAI_URL,
+                self.endpoint,
                 headers={"Authorization": f"Bearer {self._api_key}"},
                 json=payload,
                 timeout=self._timeout_seconds,
@@ -112,22 +118,25 @@ class OpenAIProvider:
             raise InferenceError(
                 504,
                 "provider_timeout",
-                "OpenAI did not respond in time.",
+                f"{self.label} did not respond in time.",
                 retryable=True,
             ) from None
         except requests.RequestException:
             raise InferenceError(
-                502, "provider_unavailable", "Could not reach OpenAI.", retryable=True
+                502,
+                "provider_unavailable",
+                f"Could not reach {self.label}.",
+                retryable=True,
             ) from None
 
     def _response(self, response: requests.Response) -> ProviderResult:
         if response.status_code == 429:
-            raise _rate_limit(response)
+            raise _rate_limit(response, self.label)
         if response.status_code != 200:
             raise InferenceError(
                 502,
                 "provider_error",
-                "OpenAI rejected or failed the request.",
+                f"{self.label} rejected or failed the request.",
                 retryable=response.status_code >= 500,
                 retry_after_seconds=_retry_after(response)
                 if response.status_code >= 500
@@ -143,7 +152,7 @@ class OpenAIProvider:
             raise InferenceError(
                 502,
                 "invalid_provider_response",
-                "OpenAI returned an unexpected response.",
+                f"{self.label} returned an unexpected response.",
             ) from None
 
         usage = None
@@ -157,7 +166,7 @@ class OpenAIProvider:
 
         if not isinstance(output, str) or not output.strip():
             error = InferenceError(
-                502, "provider_no_output", "OpenAI returned no text."
+                502, "provider_no_output", f"{self.label} returned no text."
             )
             error.usage = usage
             error.provider_model_id = (
@@ -171,3 +180,14 @@ class OpenAIProvider:
             if isinstance(provider_model_id, str)
             else None,
         )
+
+
+class OpenAIProvider(ChatCompletionsProvider):
+    endpoint = OPENAI_URL
+    label = "OpenAI"
+    send_store_option = True
+
+
+class GroqProvider(ChatCompletionsProvider):
+    endpoint = GROQ_URL
+    label = "Groq"
